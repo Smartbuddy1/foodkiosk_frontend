@@ -65,3 +65,39 @@ For updates, run `git pull --ff-only` in this checkout, repeat the install
 and build commands, then publish `client/dist/` as above. For local development
 use `npm ci --include=dev` and `npm run dev`. The development URL defaults to
 http://localhost:5173 and the local API to http://localhost:4000/api.
+
+## Browser demo at /frontend/
+
+From the frontend checkout, build and publish the standalone demo:
+
+```bash
+git pull --ff-only &&
+npm ci --include=dev &&
+npm run build:demo &&
+sudo mkdir -p /var/www/foodkiosk-demo/frontend &&
+sudo rsync -a --delay-updates client/dist-demo/ /var/www/foodkiosk-demo/frontend/
+```
+
+Add this section once inside the existing website's HTTPS server block:
+
+```nginx
+# ==========================================
+# FOOD KIOSK BROWSER DEMO
+# ==========================================
+location = /frontend {
+    return 308 /frontend/$is_args$args;
+}
+
+location ^~ /frontend/ {
+    root /var/www/foodkiosk-demo;
+    index index.html;
+    add_header Cache-Control "no-cache";
+    try_files $uri $uri/ =404;
+}
+```
+
+Run `sudo nginx -t && sudo systemctl reload nginx` after editing Nginx.
+Open `/frontend/`, add a sample item, continue to payment and choose
+**Simulate test payment** to see a test receipt. Menu, cart and simulated
+payment run in the browser independently of API, device and printer status.
+Keep using `npm run build` and `client/dist/` for the paired production kiosk.

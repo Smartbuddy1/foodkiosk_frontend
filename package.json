@@ -7,6 +7,7 @@
     "client"
   ],
   "scripts": {
+    "build:demo": "npm -w @food/shared run build && npm -w client run build -- --mode demo",
     "build": "npm -w @food/shared run build && npm -w client run build",
     "dev": "npm -w @food/shared run build && npm -w client run dev"
   },

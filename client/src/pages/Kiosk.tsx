@@ -1,4 +1,5 @@
 import { appPath } from "../lib/appPath";
+import { fallbackCategories, fallbackItems } from "../data/fallbackMenu";
 import MenuSearch from "./MenuSearch";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Headset, Minus, Plus, Search, ShoppingCart, Trash2, Utensils } from "lucide-react";
@@ -12,6 +13,9 @@ import type { CategoryDto } from "@food/shared";
 import { useIdleReset } from "../hooks/useIdleReset";
 
 const previewClient: string = import.meta.env.DEV ? (import.meta.env.VITE_PREVIEW_CLIENT_ID || "") : "";
+const hostedDemo = import.meta.env.MODE === "demo";
+const preview = hostedDemo || Boolean(previewClient);
+
 type Receipt = Pick<OrderDto, "total" | "tokenNumber"> & {
   items: Array<Pick<OrderDto["items"][number], "id" | "name" | "quantity" | "unitPrice">>;
 };
@@ -364,13 +368,13 @@ function CartDrawer({
 }
 
 export default function Kiosk() {
-  const [qr,setQr]=useState<UpiQr|null>(()=>previewClient?null:savedQr());
+  const [qr,setQr]=useState<UpiQr|null>(()=>preview?null:savedQr());
   const [step, setStep] = useState<Step>(qr?"payment":"welcome");
   const [language, setLanguage] = useState("English");
   const t = (text: string) => getTranslation(language, text);
   const [orderType, setOrderType] = useState<OrderType>("dine_in");
-  const [categories, setCategories] = useState<CategoryDto[]>([]);
-  const [items, setItems] = useState<MenuItemDto[]>([]);
+  const [categories, setCategories] = useState<CategoryDto[]>(hostedDemo ? fallbackCategories : []);
+  const [items, setItems] = useState<MenuItemDto[]>(hostedDemo ? fallbackItems : []);
   const [activeCategory, setActiveCategory] = useState<number | "all">("all");
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -385,9 +389,9 @@ export default function Kiosk() {
   const [receiptCountdown, setReceiptCountdown] = useState(15);
   const [toast, setToast] = useState("");
 
-  const [device,setDevice]=useState({issue:previewClient ? null : "Checking kiosk" as string|null,restaurantId:previewClient});
-  const [menuReady,setMenuReady]=useState(false);
-  const [recovering,setRecovering]=useState(!previewClient && !!sessionStorage.getItem("food-pending-signature"));
+  const [device,setDevice]=useState({issue:preview ? null : "Checking kiosk" as string|null,restaurantId:previewClient});
+  const [menuReady,setMenuReady]=useState(hostedDemo);
+  const [recovering,setRecovering]=useState(!preview && !!sessionStorage.getItem("food-pending-signature"));
   useEffect(()=>{
     if(!recovering) return;
     let live=true;
@@ -404,7 +408,7 @@ export default function Kiosk() {
     return ()=>{live=false;clearTimeout(timer)};
   },[recovering]);
   useEffect(()=>{
-    if(step!=="welcome" || recovering || processing) return;
+    if(preview || step!=="welcome" || recovering || processing) return;
     const abort=new AbortController();
     const timer=setInterval(()=>{void window.foodDevice?.idleUpdate?.().catch(()=>{});},30000);
     // A deployed web build has a new hashed entry script. Refresh only on the idle screen.
@@ -425,7 +429,8 @@ export default function Kiosk() {
 
   },[step,recovering,processing]);
   const reset = useCallback(() => {
-    clearQr();setQr(null);
+    if (!preview) clearQr();
+    setQr(null);
     setStep("welcome");
     setOrderType("dine_in");
     setCart([]);
@@ -443,7 +448,7 @@ export default function Kiosk() {
 
   useEffect(()=>{
     let live=true;
-    if (previewClient) return;
+    if (preview) return;
     const check=async()=>{
       try {
         const status=await window.foodDevice?.status();
@@ -456,6 +461,7 @@ export default function Kiosk() {
   },[]);
   useEffect(()=>{
     let live=true;
+    if (hostedDemo) return;
     setMenuReady(false);
     if(!device.restaurantId || device.issue) return;
     const load=()=>Promise.all([api.categories(device.restaurantId),api.items("?restaurantId="+device.restaurantId)]).then(([c,i])=>{
@@ -516,7 +522,7 @@ export default function Kiosk() {
   useEffect(()=>{
     setQuote(null);
     if(step!=="review") return;
-    if (previewClient) return;
+    if (preview) return;
     let active=true;
     const timer=setTimeout(()=>{
       window.foodDevice?.payment("quote",toOrderInput(cart,orderType,paymentMethod,promoCode))
@@ -550,7 +556,7 @@ export default function Kiosk() {
     setStep("payment");
     setPaymentError("");
     try{
-      const payment=previewClient?{
+      const payment=preview?{
         id:"demo-"+Date.now(),amount:Math.round(totals.total*100),expiresAt:Date.now()+180000,imageUrl:""
       }:await checkout(toOrderInput(cart,orderType,paymentMethod,promoCode));
       setQr(payment);
@@ -561,7 +567,7 @@ export default function Kiosk() {
   }
 
   function completePayment(order:Receipt){
-    clearQr();
+    if (!preview) clearQr();
     setQr(null);
     setCreatedOrder(order);
     setStep("receipt");
@@ -570,7 +576,7 @@ export default function Kiosk() {
   return (
     <main className="kiosk min-h-dvh bg-cream font-cambria text-ink">
       {recovering && <div role="status" className="fixed inset-0 z-50 grid place-content-center bg-white p-8 text-center text-3xl">Confirming your payment. Your token will appear here.</div>}
-      {issue && <div role="status" className={"fixed z-40 bg-white text-center text-ink p-5 shadow-kiosk " + (step==="welcome" || step==="receipt" || step==="payment" || processing ? "top-2 right-2 rounded-lg" : "inset-0 grid place-content-center text-4xl")} >{previewClient ? "Loading menu" : "Kiosk offline"} &middot; {issue}</div>}
+      {issue && <div role="status" className={"fixed z-40 bg-white text-center text-ink p-5 shadow-kiosk " + (step==="welcome" || step==="receipt" || step==="payment" || processing ? "top-2 right-2 rounded-lg" : "inset-0 grid place-content-center text-4xl")} >{preview ? "Loading menu" : "Kiosk offline"} &middot; {issue}</div>}
       {toast && <div className="fixed left-1/2 top-5 z-50 -translate-x-1/2 rounded-md bg-ink px-5 py-3 text-white shadow-kiosk">{toast}</div>}
 
       {step === "welcome" && (
@@ -699,7 +705,7 @@ export default function Kiosk() {
               <TotalsTable totals={totals} t={t} />
               <button
                 className="mt-6 w-full rounded-md bg-ember px-5 py-3 text-xl font-bold text-white"
-                disabled={(!previewClient && !quote) || !!issue || processing} onClick={confirmPayment}
+                disabled={(!preview && !quote) || !!issue || processing} onClick={confirmPayment}
               >
                 {t("Continue to Payment")}
               </button>
@@ -708,14 +714,15 @@ export default function Kiosk() {
         </section>
       )}
 
-      {step==="payment"&&<UpiPayment t={t} qr={qr} preview={!!previewClient}
+      {step==="payment"&&<UpiPayment t={t} qr={qr} preview={preview}
         onPaid={completePayment}
         onClose={expired=>{
-          clearQr();setQr(null);
+          if (!preview) clearQr();
+          setQr(null);
           if(expired || !cart.length){reset();setToast(expired?"QR expired":"Payment cancelled");return}
           setStep("review");
         }}
-        onDemo={()=>{if(previewClient)completePayment({
+        onDemo={()=>{if(preview)completePayment({
           tokenNumber:1,total:estimated.total,
           items:cart.map((line,index)=>({id:index,name:line.item.name,quantity:line.quantity,unitPrice:getLineUnitPrice(line)}))
         })}}
@@ -723,7 +730,7 @@ export default function Kiosk() {
 
       {step === "receipt" && createdOrder && (
         <section className="page-transition mx-auto flex min-h-dvh max-w-5xl flex-col items-center justify-center px-4 sm:px-5 py-8 text-center">
-          <p className="text-xl sm:text-2xl font-bold text-steel">{previewClient ? "Test token" : t("Order Token")}</p>
+          <p className="text-xl sm:text-2xl font-bold text-steel">{preview ? "Test token" : t("Order Token")}</p>
           <h1 className="text-[80px] sm:text-[120px] font-bold leading-none text-ember">#{String(createdOrder.tokenNumber).padStart(3, "0")}</h1>
           <div className="mt-5 w-full max-w-2xl rounded-lg border border-amber-200 bg-white p-4 sm:p-5 text-left">
             {createdOrder.items.map((item) => (
@@ -739,7 +746,7 @@ export default function Kiosk() {
               <span>{formatRupees(createdOrder.total)}</span>
             </div>
           </div>
-          <p className="mt-6 text-3xl font-bold">{previewClient ? "Test checkout complete" : t("Estimated wait time: 8-12 minutes")}</p>
+          <p className="mt-6 text-3xl font-bold">{preview ? "Test checkout complete" : t("Estimated wait time: 8-12 minutes")}</p>
           <p className="mt-2 text-2xl text-steel">Thank you. Made fresh, served fast.</p>
           <p className="mt-6 rounded-full bg-white px-5 py-3 text-xl font-bold text-steel">
             Returning home in {receiptCountdown}s

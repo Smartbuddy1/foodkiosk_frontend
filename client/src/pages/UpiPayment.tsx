@@ -90,7 +90,7 @@ export default function UpiPayment(props: Props) {
           <ScanLine size={26} />
           {t("UPI Payment")}
         </div>
-        <h1>{t(waiting ? "Checking payment" : "Scan & pay")}</h1>
+        <h1>{preview ? "Demo payment" : t(waiting ? "Checking payment" : "Scan & pay")}</h1>
         <strong className="upi-amount">{formatRupees(qr.amount / 100)}</strong>
         {waiting ? (
           <div className="upi-frame" role="status">
