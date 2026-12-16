@@ -12,11 +12,20 @@ import type {
 import { appPath } from "./appPath";
 
 const configuredOrigin = window.FOOD_API_ORIGIN?.trim().replace(/\/+$/, "");
-const defaultOrigin = import.meta.env.DEV ? "http://localhost:4000" : window.location.origin;
+const useSiteProxy = import.meta.env.PROD && !configuredOrigin && !import.meta.env.VITE_API_URL;
 export const API_URL = configuredOrigin
   ? configuredOrigin + "/api"
-  : import.meta.env.VITE_API_URL || defaultOrigin + "/api";
+  : import.meta.env.VITE_API_URL || (useSiteProxy ? appPath("api") : "http://localhost:4000/api");
 export const SOCKET_URL = configuredOrigin || import.meta.env.VITE_SOCKET_URL || new URL(API_URL, window.location.origin).origin;
+export const SOCKET_PATH = useSiteProxy && !import.meta.env.VITE_SOCKET_URL ? appPath("socket.io") : "/socket.io";
+
+async function verifyFoodService() {
+  const response = await fetch(API_URL + "/health", { cache: "no-store", redirect: "error" });
+  const health = await response.json().catch(() => null);
+  if (!response.ok || !health?.ok || health.service !== "food-kiosk-api") {
+    throw new Error("Food API unavailable. Check the Food Kiosk backend connection.");
+  }
+}
 
 export type AuthUser = {
   id: number;
@@ -57,7 +66,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
   if (response.status === 401 && options.token && options.token === getStoredToken()) {
     clearAuth();
-    window.location.replace(appPath("login"));
+    window.location.replace(appPath("admin"));
   }
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
@@ -76,12 +85,18 @@ export const api = {
     request<{ tokens: Array<{ id: number; tokenNumber: number; status: OrderStatus; updatedAt: string }> }>(
       "/kds/ready"+location.search
     ),
-  login: (email: string, password: string) =>
-    request<{ token: string; user: AuthUser }>("/auth/login", {
+  async login(email: string, password: string) {
+    await verifyFoodService();
+    return request<{ token: string; user: AuthUser }>("/auth/login", {
       method: "POST",
+      redirect: "error",
       body: JSON.stringify({ email, password })
-    }),
-  me: (token: string) => request<{ user: AuthUser }>("/auth/me", { token }),
+    });
+  },
+  async me(token: string) {
+    await verifyFoodService();
+    return request<{ user: AuthUser }>("/auth/me", { token, redirect: "error" });
+  },
   adminSummary: (token: string,params="") =>
     request<{ summary: AnalyticsSummaryDto }>("/admin/analytics/summary"+params, { token }),
   adminOrders: (token: string, params = "") =>

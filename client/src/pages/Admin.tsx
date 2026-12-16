@@ -22,7 +22,6 @@ import {
 } from "recharts";
 import { Download, LogOut, RefreshCw, Save, ToggleLeft, ToggleRight, UserPlus } from "lucide-react";
 import type { AnalyticsSummaryDto, CategoryDto, MenuItemDto, OrderDto, OrderStatus } from "@food/shared";
-import Login from "./Login";
 import { API_URL, request, api, clearAuth, getStoredToken, getStoredUser } from "../lib/api";
 import { formatRupees, statusTone } from "../lib/format";
 
@@ -32,7 +31,7 @@ const colors = ["#B3261E", "#1C7C38", "#F4B740", "#334155", "#7C3AED", "#0891B2"
 const statusOptions: OrderStatus[] = ["new", "preparing", "ready", "collected", "cancelled"];
 
 export default function Admin() {
-  const [token, setToken] = useState(getStoredToken());
+  const token = getStoredToken();
   const [activeTab, setActiveTab] = useState<Tab>("dashboard");
   const [summary, setSummary] = useState<AnalyticsSummaryDto | null>(null);
   const [orders, setOrders] = useState<OrderDto[]>([]);
@@ -217,16 +216,12 @@ export default function Admin() {
     }
   }
 
-  if (!token) {
-    return <Login title="Admin Login" onLogin={(nextToken) => setToken(nextToken)} />;
-  }
-
   const sections:Record<string,Tab>={Dashboard:"dashboard",Products:"menu",Orders:"orders",Reports:"reports",Analytics:"analytics",Kiosks:"kiosks"};
   const scopedSuper=user?.role==="super_admin";
   if(scopedSuper) Object.assign(sections,{Promotions:"promos",Staff:"staff",Settings:"settings"});
   return <AdminShell title={scopedSuper?"Super Admin / Client dashboard":"Client Admin"} pages={Object.keys(sections)} current={Object.keys(sections).find(k=>sections[k]===activeTab)!} onPage={p=>setActiveTab(sections[p])}>
     {error && <div role="alert">{error} <button onClick={() => void loadAll()}>Retry</button></div>}
-    {scopedSuper && <a href={appPath("super-admin")}>Back to clients</a>}
+    {scopedSuper && <a href={appPath("admin")}>Back to clients</a>}
     {["dashboard","orders"].includes(activeTab) && <div className="module-card analytics-filter-card"><div className="settings-grid analytics-filter-grid"><label className="setting-field">Kiosk<select value={kioskId} onChange={e=>setKioskId(e.target.value)}><option value="">All kiosks</option>{devices.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label></div></div>}
     {activeTab==="kiosks" && <Devices/>}
       {activeTab === "dashboard" && summary && (

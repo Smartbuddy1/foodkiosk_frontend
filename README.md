@@ -8,8 +8,11 @@ TypeScript package used by this frontend version.
 ## Browser demo at /foodkiosk/
 
 Use the existing Food Kiosk checkout and Nginx route. This publishes the
-demo for every browser or kiosk that opens this URL. Staff pages such as
-`/foodkiosk/super-admin` use the existing backend settings.
+demo for every browser or kiosk that opens this URL. Admin and Super Admin
+both sign in at `/foodkiosk/admin` with real Food accounts. The server role
+determines which dashboard opens. Bookmarks for `/foodkiosk/super-admin` and
+`/foodkiosk/login` redirect to the shared sign-in. Kitchen staff use
+`/foodkiosk/kds`. Both builds require a working Food API for staff access.
 
 ```bash
 cd ~/foodkiosk_frontend &&
@@ -47,9 +50,19 @@ sudo mkdir -p "$web_dir" &&
   sudo rsync -a client/dist/index.html "$web_dir/index.html"
 ```
 
-On first deploy, edit the published `food-config.js` and put the Food API's
-actual HTTPS origin in this public setting. REST uses its `/api` path and
-Socket.IO uses the same origin. The example hostname is a placeholder.
+## Connecting either build to the Food API
+
+With `window.FOOD_API_ORIGIN = ""` and no build-time URL overrides, proxy
+`/foodkiosk/api/` to the Food service's `/api/` and `/foodkiosk/socket.io/`
+to its `/socket.io/` with WebSocket upgrade support. Use dedicated Nginx
+locations above the SPA fallback. Leave other applications' root routes
+alone. Check `/foodkiosk/api/health` for JSON containing `"ok":true` and
+`"service":"food-kiosk-api"`. The login form checks this before sending
+credentials. An HTML response means the SPA fallback handled the request.
+
+For a dedicated API domain, edit the published `food-config.js` and set
+the HTTPS origin without a path. This uses that origin's `/api/` and
+`/socket.io/`. The example hostname is a placeholder.
 
 ```js
 window.FOOD_API_ORIGIN = "https://food-api.example.com";
@@ -78,8 +91,8 @@ location ^~ /foodkiosk/ {
 ```
 
 Run `sudo nginx -t` before reloading changed Nginx configuration. Open
-`/foodkiosk/` and refresh `/foodkiosk/super-admin` directly. Other screens
-include `/foodkiosk/admin`, `/foodkiosk/kds` and `/foodkiosk/display`.
+`/foodkiosk/` and refresh `/foodkiosk/admin` directly. Other screens
+include `/foodkiosk/kds` and `/foodkiosk/display`.
 
 For updates, run `git pull --ff-only` in this checkout, repeat the install
 and build commands, then publish `client/dist/` as above. For local development

@@ -4,18 +4,19 @@ import { ArrowRight, Eye, EyeOff, Lock, User, Sun, Moon } from "lucide-react";
 import { api, storeAuth, type AuthUser } from "../lib/api";
 
 type LoginProps = {
-  onLogin?: (token: string, user: AuthUser) => void;
+  initialError?: string;
+  onLogin: (token: string, user: AuthUser) => void;
   title?: string;
   kitchen?: boolean;
 };
 
-export default function Login({ onLogin, title = "Staff Login", kitchen = false }: LoginProps) {
+export default function Login({ onLogin, initialError = "", title = "Staff Login", kitchen = false }: LoginProps) {
   useEffect(()=>{if(kitchen)return;document.body.classList.add("admin-mode","admin-page");return ()=>document.body.classList.remove("admin-mode","admin-page")},[kitchen]);
   const [dark,setDark]=useState(false);
   const [visible,setVisible]=useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initialError);
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(event: FormEvent) {
@@ -25,9 +26,11 @@ export default function Login({ onLogin, title = "Staff Login", kitchen = false 
     try {
       const response = await api.login(email, password);
       storeAuth(response.token, response.user);
-      if(response.user.role === "super_admin"){window.location.href=appPath("super-admin");return;}
-      onLogin?.(response.token, response.user);
-      if (!onLogin) window.location.href = appPath("admin");
+      if (kitchen && response.user.role === "super_admin") {
+        window.location.replace(appPath("admin"));
+        return;
+      }
+      onLogin(response.token, response.user);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");
     } finally {

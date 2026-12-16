@@ -3,7 +3,7 @@ import { CheckCircle2, Clock, LogOut, RefreshCw, Utensils } from "lucide-react";
 import { io } from "socket.io-client";
 import type { OrderDto, OrderStatus } from "@food/shared";
 import Login from "./Login";
-import { api, clearAuth, getStoredToken, getStoredUser, SOCKET_URL } from "../lib/api";
+import { api, clearAuth, getStoredToken, getStoredUser, SOCKET_URL, SOCKET_PATH } from "../lib/api";
 import { elapsedMinutes, formatRupees, statusTone, urgencyClass } from "../lib/format";
 
 const stations = ["All", "Grill", "Fry", "Assembly", "Drinks"] as const;
@@ -59,7 +59,7 @@ export default function Kds() {
 
   useEffect(() => {
     if (!token) return;
-    const socket = io(SOCKET_URL, { auth: { token } });
+    const socket = io(SOCKET_URL, { path: SOCKET_PATH, auth: { token } });
     socket.on("order:new", (order: OrderDto) => {
       setOrders((current) => [order, ...current.filter((candidate) => candidate.id !== order.id)]);
       playAlert();

@@ -7,8 +7,7 @@ import {Users,Monitor,Receipt,IndianRupee,Utensils,ArrowRight} from "lucide-reac
 import {formatRupees} from "../lib/format";
 import AdminShell from "./AdminShell";
 import Devices from "./Devices";
-import Login from "./Login";
-import { API_URL,request,getStoredUser, getStoredToken } from "../lib/api";
+import { API_URL,request, getStoredToken } from "../lib/api";
 
 type Restaurant = {
   id: string;
@@ -103,7 +102,6 @@ export default function SuperAdmin() {
     }
   };
 
-  if(!getStoredToken() || getStoredUser()?.role!=="super_admin") return <Login title="Super Admin Login"/>;
   return (
     <AdminShell title="Super Admin" current={page} pages={["Dashboard","Clients","Kiosks","Reports","Analytics"]} onPage={setPage}>{error && <div className="empty-note" role="alert">{error}</div>}
       {page==="Reports"||page==="Analytics"?<SalesReports clients={restaurants} analytics={page==="Analytics"}/>:page==="Kiosks"?<Devices clients={restaurants}/>:<div>

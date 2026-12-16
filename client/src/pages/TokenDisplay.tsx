@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { io } from "socket.io-client";
 import type { OrderStatus } from "@food/shared";
-import { api, SOCKET_URL } from "../lib/api";
+import { api, SOCKET_URL, SOCKET_PATH } from "../lib/api";
 
 type Token = {
   id: number;
@@ -15,7 +15,7 @@ export default function TokenDisplay() {
 
   useEffect(() => {
     api.readyTokens().then((response) => setTokens(response.tokens)).catch(() => setTokens([]));
-    const socket = io(SOCKET_URL, { auth: { publicDisplay: true, restaurantId:new URLSearchParams(location.search).get("restaurantId") } });
+    const socket = io(SOCKET_URL, { path: SOCKET_PATH, auth: { publicDisplay: true, restaurantId:new URLSearchParams(location.search).get("restaurantId") } });
     socket.on("order:status", (token: Token) => {
       setTokens((current) => {
         if (token.status !== "ready") return current.filter((candidate) => candidate.id !== token.id);

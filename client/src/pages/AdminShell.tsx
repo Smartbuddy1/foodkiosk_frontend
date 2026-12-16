@@ -70,7 +70,7 @@ export default function AdminShell({
             <Menu />
           </button>
           <div className="profile-menu-container"><button className="profile-avatar-button" aria-expanded={profile} onClick={()=>setProfile(!profile)}><span className="avatar-circle">{account?.name.slice(0,2).toUpperCase()}</span><span className="profile-name">{account?.name}</span></button>
-            {profile && <div className="profile-dropdown-menu"><div className="profile-dropdown-header"><strong>{title}</strong><span>{account?.email}</span></div><button className="profile-dropdown-item danger" onClick={()=>{clearAuth();location.href=appPath("login")}}><LogOut size={16}/> Logout</button></div>}
+            {profile && <div className="profile-dropdown-menu"><div className="profile-dropdown-header"><strong>{title}</strong><span>{account?.email}</span></div><button className="profile-dropdown-item danger" onClick={()=>{clearAuth();location.href=appPath("admin")}}><LogOut size={16}/> Logout</button></div>}
           </div>
         </div>
       </header>
@@ -105,7 +105,7 @@ export default function AdminShell({
                 );
               })}
             </div>
-            <div className="admin-nav-footer"><div className="sidebar-user-card"><button className="sidebar-logout-btn" onClick={()=>{clearAuth();location.href=appPath("login")}}><LogOut size={16}/> Logout</button></div></div>
+            <div className="admin-nav-footer"><div className="sidebar-user-card"><button className="sidebar-logout-btn" onClick={()=>{clearAuth();location.href=appPath("admin")}}><LogOut size={16}/> Logout</button></div></div>
           </nav>
           <section className="admin-main"><div className="admin-header"><div><h1 className="page-title">{current==="Dashboard"?<>Welcome to <span style={{color:"#2563eb"}}>Dashboard</span></>:current}</h1>{current==="Dashboard" && <p className="page-subtitle">Hello Admin, here is your system overview.</p>}</div></div>{children}</section>
         </div>
