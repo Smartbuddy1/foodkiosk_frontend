@@ -1,0 +1,230 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color: #0F172A;
+  background: #FAF9F6;
+  font-family: Cambria, Georgia, serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  font-family: Cambria, Georgia, serif;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  min-height: 56px;
+}
+
+.tap-target {
+  min-height: 56px;
+}
+
+.page-transition {
+  animation: fade-slide 300ms ease both;
+}
+
+@keyframes fade-slide {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.scrollbar-soft {
+  scrollbar-color: #c9b28d transparent;
+}
+
+
+.kiosk {
+  overflow-wrap: anywhere;
+}
+
+.kiosk-products {
+  max-width: 104rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+}
+
+.kiosk-product-photo {
+  height: clamp(9rem, 21vmin, 15rem);
+}
+
+.kiosk-welcome footer {
+  padding-bottom: max(.75rem, env(safe-area-inset-bottom));
+}
+
+.kiosk-menu header > div {
+  max-width: 104rem;
+}
+
+@media (min-width: 48rem) and (min-height: 54rem) {
+  .kiosk-menu button { min-height: 64px; }
+}
+
+@media (max-height: 34rem) {
+  .kiosk button { min-height: 44px; }
+  .kiosk-menu header { padding-block: .375rem; }
+  .kiosk-menu header > div { gap: .375rem; }
+  .kiosk-menu header > div > div:first-child {
+    flex-direction: row;
+    align-items: center;
+  }
+  .kiosk-menu header input { height: 44px; }
+  .kiosk-menu header h1 { font-size: 1.5rem; }
+  .kiosk-menu header p { font-size: .875rem; }
+  .kiosk-welcome h1 { font-size: clamp(2rem, 9vh, 4rem); }
+  .kiosk-welcome button { margin-top: .75rem; padding-block: .5rem; }
+  .kiosk-welcome h1 + button { font-size: 1.25rem; }
+  .kiosk-welcome > div > div { width: 3rem; height: 3rem; margin-bottom: .5rem; }
+  .kiosk-welcome footer { padding-block: .5rem; }
+  .kiosk-detail > div > div:last-child { padding: .5rem; gap: .375rem; }
+}
+
+@font-face {
+  font-family: "Kiosk Footer";
+  src: url("/assets/fonts/CameraPlainVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+.kiosk-welcome .welcome-footer {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  background: #edf3fa;
+  color: #102c65;
+  padding: 8px clamp(16px, 3vw, 56px) max(11px, env(safe-area-inset-bottom));
+  font-family: "Kiosk Footer", "Segoe UI", sans-serif;
+  line-height: 1;
+}
+.welcome-footer-brand, .welcome-footer-help { display: flex; align-items: center; gap: 12px; }
+.welcome-footer-brand img { height: clamp(52px, 6.5vh, 70px); width: auto; }
+.welcome-footer small, .welcome-footer strong, .welcome-footer-brand span { display: block; white-space: nowrap; }
+.welcome-footer small { font-size: clamp(12px, .8vw, 15px); margin-bottom: 2px; }
+.welcome-footer strong { font-size: clamp(18px, 1.25vw, 24px); font-weight: 800; }
+.welcome-footer-brand small { color: #1f63d8; }
+.welcome-footer-brand strong { color: #10a88d; }
+.welcome-footer-brand span { color: #8893a6; font-weight: 800; font-size: clamp(15px, 1vw, 19px); }
+.welcome-footer-help { color: #102c65; }
+@media (max-width: 680px) {
+  .kiosk-welcome .welcome-footer { align-items: center; flex-wrap: wrap; }
+  .welcome-footer-brand img { height: 40px; }
+  .welcome-footer-brand, .welcome-footer-help { gap: 6px; }
+  .welcome-footer-help { margin-left: auto; }
+}
+
+.kiosk-menu .menu-back {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  width: 44px;
+  border: 1px solid #e1ded7;
+  border-radius: 8px;
+  background: white;
+}
+.menu-cart {
+  flex: none;
+  border-top: 1px solid #e1ded7;
+  background: white;
+  box-shadow: 0 -4px 16px rgb(15 23 42 / 5%);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.menu-cart-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: clamp(12px, 2vw, 32px);
+  max-width: 104rem;
+  margin-inline: auto;
+  padding: 12px 1rem;
+}
+.menu-cart-summary, .menu-checkout, .menu-cart-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.menu-cart-summary {
+  justify-self: start;
+  max-width: 100%;
+  gap: 10px;
+  text-align: left;
+  border-radius: 8px;
+}
+.menu-cart-icon {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: #fff4db;
+}
+.menu-cart-copy, .menu-cart-total { display: grid; gap: 2px; min-width: 0; }
+.menu-cart-copy > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-cart-copy > span, .menu-cart-total > span { font-size: .875rem; color: #475569; }
+.menu-cart-total { text-align: right; }
+.menu-cart-total strong { white-space: nowrap; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.menu-cart-summary > svg { flex: none; color: #64748b; }
+.kiosk-menu .menu-checkout {
+  min-height: 48px;
+  gap: 12px;
+  padding: 0 22px;
+  border-radius: 8px;
+  background: #0f172a;
+  color: white;
+  font-weight: 700;
+}
+@media (max-width: 32rem) {
+  .menu-cart-inner { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding-block: 8px; }
+  .menu-checkout { grid-column: 1 / -1; }
+  .menu-cart-icon { width: 36px; height: 36px; }
+}
+
+.kiosk-menu header:focus-within { position: relative; z-index: 10; }
+.menu-search-keys {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 1;
+  width: min(100%, 25rem);
+  padding: 7px;
+  border: 1px solid #dedad2;
+  border-radius: 10px;
+  background: #faf9f6;
+  box-shadow: 0 6px 20px rgb(15 23 42 / 16%);
+}
+.menu-key-row { display: flex; justify-content: center; gap: 3px; }
+.menu-key-row + .menu-key-row { margin-top: 4px; }
+.kiosk-menu .menu-key-row button {
+  display: grid;
+  place-items: center;
+  flex: 0 1 10%;
+  min-width: 0;
+  min-height: 34px;
+  border: 1px solid #dedad2;
+  border-radius: 5px;
+  background: white;
+  font: 600 14px system-ui, sans-serif;
+}
+.kiosk-menu .menu-key-actions button { flex: 1; }
+.kiosk-menu .menu-key-actions button:nth-child(2) { flex: 2; }
+.kiosk-menu .menu-key-actions button:last-child { background: #0f172a; color: white; }
+.kiosk-menu .menu-key-row button:active { background: #fbe8c3; }

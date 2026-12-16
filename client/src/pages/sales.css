@@ -1,0 +1,86 @@
+.food-sales,
+.food-charts,
+.food-filters {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.food-charts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+}
+.food-sales .module-card {
+  min-width: 0;
+}
+.food-filters {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 14px;
+}
+.food-filters label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #37465d;
+  min-width: 0;
+}
+.food-filters input,
+.food-filters select {
+  border: 1px solid #dbe3ed;
+  border-radius: 9px;
+  padding: 8px 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  background: white;
+  color: #162542;
+  font: inherit;
+  font-weight: 400;
+}
+.food-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0;
+}
+.food-tools span {
+  margin-right: auto;
+}
+.food-tools button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.food-tools button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.food-table {
+  overflow: auto;
+  max-height: 65vh;
+  margin-top: 16px;
+}
+.food-table table {
+  width: 100%;
+  white-space: nowrap;
+  border-collapse: collapse;
+}
+.food-table th,
+.food-table td {
+  padding: 14px 12px;
+  text-align: left;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 14px;
+}
+.food-table th {
+  position: sticky;
+  top: 0;
+  background: #f1f5f9;
+  color: #475569;
+}
+.food-sales > p,
+.food-tools span {
+  font-size: 14px;
+  color: #52647c;
+}

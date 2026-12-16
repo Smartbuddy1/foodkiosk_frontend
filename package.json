@@ -1,0 +1,17 @@
+{
+  "name": "foodkiosk-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "shared",
+    "client"
+  ],
+  "scripts": {
+    "build": "npm -w @food/shared run build && npm -w client run build",
+    "dev": "npm -w @food/shared run build && npm -w client run dev"
+  },
+  "engines": {
+    "node": ">=24",
+    "npm": ">=10"
+  }
+}
