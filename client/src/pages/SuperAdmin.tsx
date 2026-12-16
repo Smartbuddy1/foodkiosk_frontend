@@ -32,7 +32,6 @@ const pages = [
   "Clients",
   "Projects",
   "Kiosks",
-  "Pricing",
   "Report",
   "Analytics",
   "Alerts",
@@ -175,14 +174,14 @@ export default function SuperAdmin() {
                   color="#7c3aed"
                 />
                 <PortalMetric
-                  label="Net Revenue"
+                  label="Paid Revenue"
                   value={
                     "Rs. " +
                     data.revenue.toLocaleString("en-IN", {
                       maximumFractionDigits: 2,
                     })
                   }
-                  detail="Total revenue"
+                  detail="All time"
                   icon={CreditCard}
                   color="#047857"
                 />
@@ -402,39 +401,6 @@ export default function SuperAdmin() {
               />
             </>
           )}
-          {page === "Pricing" && (
-            <>
-              <Toolbar
-                title="Pricing"
-                hint="Choose a client to edit product prices, photos, variants and add-ons across its kiosks."
-                {...lookup}
-              />
-              <List
-                columns={["Client", "Products", "Status", "Actions"]}
-                empty={empty || "No clients registered."}
-                rows={clients
-                  .filter((c) => matches(c.name))
-                  .map((c) => ({
-                    id: c.id,
-                    cells: [
-                      c.name,
-                      String(c._count.menuItems),
-                      <Status text={c.isActive ? "Active" : "Suspended"} />,
-                      c.isActive ? (
-                        <a
-                          className="primary-button"
-                          href={appPath("admin?client=" + c.id + "#products")}
-                        >
-                          Manage products
-                        </a>
-                      ) : (
-                        "Suspended"
-                      ),
-                    ],
-                  }))}
-              />
-            </>
-          )}
           {page === "Alerts" && (
             <>
               <Toolbar
@@ -482,7 +448,6 @@ export default function SuperAdmin() {
           )}
           {(page === "Report" || page === "Analytics") && (
             <SalesReports
-              key={page}
               clients={clients}
               analytics={page === "Analytics"}
             />

@@ -131,7 +131,7 @@ Sign in at `/foodkiosk/admin`. The server determines the account role.
 
 1. Create the client login in Clients. Set the welcome heading and description for the paired kiosk.
 2. Assign a project to that client in Projects. In Kiosks choose Assign Kiosk, select the client and active project, and save the one-time device key privately.
-3. Open Pricing to edit the client's shared product catalog. Client admins can manage the same prices and photos under Products.
+3. Open Clients, click the restaurant name and select Products to edit the shared catalog. Client admins can manage the same prices and photos under Products.
 4. Open Service to see the selected machine's status, request an update check or disable it. The bell opens active alerts.
 5. Use Report or Analytics to apply client, machine and date filters. The financial year starts in April. Use the browser's Save as PDF option for PDF export.
 

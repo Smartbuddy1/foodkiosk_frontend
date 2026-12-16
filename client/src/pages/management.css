@@ -1,12 +1,12 @@
 .food-admin {
-  --side: clamp(245px, 18.25vw, 350px);
+  --side: clamp(232px, 17vw, 322px);
   --bar: 88px;
   --ink: #0f172a;
   --line: #dfe7f2;
   --muted: #64748b;
   --purple: linear-gradient(120deg, #6366f1, #8b5cf6);
   font:
-    clamp(16px, 1vw, 18px)/1.5 Cambria,
+    clamp(15px, 0.89vw, 16px)/1.5 Cambria,
     Georgia,
     serif;
   background: #f3f4f6;
@@ -19,13 +19,13 @@
 }
 .food-admin h1 {
   color: #1e293b;
-  font-size: clamp(28px, 1.78vw, 36px);
+  font-size: clamp(24px, 1.6vw, 30px);
 }
 .food-admin h2 {
-  font-size: 23px;
+  font-size: 20px;
 }
 .food-admin h3 {
-  font-size: 22px;
+  font-size: 19px;
 }
 .food-admin .topbar {
   gap: 48px;
@@ -51,7 +51,7 @@
   width: 125px;
 }
 .food-admin .topbar h1 {
-  font-size: 24px;
+  font-size: 21px;
 }
 .food-admin .topbar-actions {
   gap: 15px;
@@ -88,7 +88,7 @@
     serif;
 }
 .food-admin .avatar-circle {
-  font-size: 15px;
+  font-size: 14px;
   color: #1d4ed8;
   background: white;
   box-shadow: 0 3px 7px #0002;
@@ -99,14 +99,14 @@
 .food-admin .admin-nav {
   background: #111827;
   color: #d1dbe9;
-  padding: 0 20px;
+  padding: 0 12px;
   overflow: hidden;
 }
 .food-admin .admin-nav-group {
   overflow: auto;
   scrollbar-width: thin;
   scrollbar-color: #35405a transparent;
-  padding: clamp(16px, calc(28vh - 216px), 53px) 10px 16px 18px;
+  padding: clamp(16px, calc(28vh - 216px), 53px) 10px 16px 10px;
 }
 .food-admin .admin-nav-label {
   padding: 0 4px 16px;
@@ -115,7 +115,7 @@
 }
 .food-admin .admin-nav button {
   font-weight: 700;
-  font-size: 18px;
+  font-size: 16px;
   gap: 20px;
   padding: 0 22px;
   min-height: clamp(44px, 6vh, 58px);
@@ -154,7 +154,7 @@
 }
 .food-admin .admin-main {
   padding: calc(var(--bar) + 40px) clamp(28px, 2.61vw, 50px) 50px;
-  gap: 38px;
+  gap: 34px;
 }
 .food-admin .admin-main :is(.module-card, .metric-card, .quick-action-card) {
   border-radius: 22px;
@@ -182,22 +182,22 @@
 .food-admin .metric-card {
   padding: 26px 30px;
   gap: 10px;
-  min-height: 187px;
+  min-height: 176px;
   align-content: space-between;
 }
 .food-admin .metric-title {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--muted);
   padding-right: 60px;
 }
 .food-admin .metric-value {
-  font-size: 38px;
+  font-size: 33px;
   line-height: 1.25;
   letter-spacing: normal;
 }
 .food-admin .trend-pill {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
   background: #dcfce7;
   color: #526887;
@@ -230,7 +230,7 @@
   height: 24px;
 }
 .food-admin .quick-actions-title {
-  font-size: 25px;
+  font-size: 22px;
   margin-bottom: 21px;
 }
 .food-admin.fleet .quick-actions-grid {
@@ -239,7 +239,7 @@
 .food-admin .quick-action-card {
   padding: 24px 30px;
   gap: 20px;
-  min-height: 116px;
+  min-height: 110px;
 }
 .food-admin .quick-action-card > svg {
   flex-shrink: 0;
@@ -258,11 +258,11 @@
   margin-bottom: 35px;
 }
 .food-admin .dashboard-two-col p {
-  font-size: 15px;
+  font-size: 14px;
   margin-top: 4px;
 }
 .food-admin .recharts-wrapper {
-  font-size: 15px;
+  font-size: 14px;
 }
 .food-admin .ring-wrap {
   position: relative;
@@ -274,7 +274,7 @@
   place-content: center;
   text-align: center;
   pointer-events: none;
-  font-size: 15px;
+  font-size: 14px;
   color: var(--muted);
 }
 .food-admin .ring-total b {
@@ -283,7 +283,7 @@
 }
 .food-admin .ring-wrap + .flex {
   justify-content: center;
-  font-size: 15px;
+  font-size: 14px;
   margin-top: 12px;
 }
 .food-admin .page-tools,
@@ -355,7 +355,7 @@
 .food-admin :is(.management, .food-table) th {
   background: #f1f5f9;
   color: #64748b;
-  font-size: 15px;
+  font-size: 14px;
   letter-spacing: 0.02em;
   height: 63px;
 }
@@ -389,7 +389,7 @@
 }
 .food-admin .management .service {
   font-weight: 500;
-  font-size: 17px;
+  font-size: 14px;
   background: linear-gradient(135deg, #3b82f6, #8b5cf6);
 }
 .food-admin .management a:hover {
@@ -428,7 +428,7 @@
 }
 .food-admin .project-cards .badge {
   margin-right: auto;
-  font-size: 15px;
+  font-size: 14px;
 }
 .food-admin .project-cards .secondary-button {
   min-height: 55px;
@@ -452,7 +452,7 @@
   font-weight: 700;
 }
 .food-admin .details small {
-  font-size: 15px;
+  font-size: 14px;
   margin-bottom: 6px;
   font-weight: 400;
 }
@@ -476,7 +476,7 @@
 .food-admin .release-tools :is(label, input, fieldset) {
   min-width: 0;
   font-weight: 400;
-  font-size: 18px;
+  font-size: 16px;
 }
 .food-admin .release-tools input[type="file"] {
   padding: 9px;
@@ -516,7 +516,7 @@
   .food-admin .admin-nav button {
     gap: 14px;
     padding-inline: 17px;
-    font-size: 17px;
+    font-size: 15px;
   }
   .food-admin .admin-main {
     gap: 28px;
@@ -531,7 +531,7 @@
     min-height: 155px;
   }
   .food-admin .metric-value {
-    font-size: 30px;
+    font-size: 28px;
   }
   .food-admin .metric-icon-box,
   .food-admin .quick-action-icon-box {
@@ -550,7 +550,7 @@
     gap: 13px;
   }
   .food-admin .quick-action-card h3 {
-    font-size: 20px;
+    font-size: 18px;
   }
   .food-admin .lookup {
     width: 270px;
@@ -589,7 +589,7 @@
     gap: 6px;
   }
   .food-admin .topbar h1 {
-    font-size: 18px;
+    font-size: 16px;
     line-height: 1.1;
   }
   .food-admin .topbar-actions {
@@ -678,7 +678,7 @@
   }
   .food-admin .project-cards .secondary-button {
     padding: 0 12px;
-    font-size: 15px;
+    font-size: 14px;
   }
   .food-admin .project-cards .badge {
     font-size: 12px;
@@ -704,6 +704,6 @@
   }
   .food-admin .product-dialog footer button {
     padding-inline: 12px;
-    font-size: 15px;
+    font-size: 14px;
   }
 }

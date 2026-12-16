@@ -10,18 +10,9 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import {
-  Receipt,
-  IndianRupee,
-  ShoppingBag,
-  Percent,
-  Download,
-  Filter,
-  CreditCard,
-} from "lucide-react";
+import { Download, Filter, CreditCard } from "lucide-react";
 import { request, getStoredToken } from "../lib/api";
 import { formatRupees } from "../lib/format";
-import { PortalMetric } from "./PortalMetric";
 import "./sales.css";
 import { Toolbar, api, code, type Device } from "./FleetManagement";
 
@@ -31,6 +22,8 @@ type Point = { name: string; value: number };
 type Data = {
   summary: {
     orders: number;
+    units?: number;
+    gross?: number;
     revenue: number;
     discount: number;
     tax: number;
@@ -40,6 +33,7 @@ type Data = {
   rows: Row[];
   count: number;
   pageSize: number;
+  interval?: "day" | "month";
   trend: Point[];
   methods: Point[];
   fleet: Point[];
@@ -53,6 +47,8 @@ const labels = {
 };
 const money = ["Gross", "Total", "Tax", "Subtotal", "Discount", "Packaging"];
 function cell(key: string, value: Row[string]) {
+  if (key === "Machine" && value)
+    return "KIOSK-" + String(value).padStart(2, "0");
   return money.includes(key)
     ? formatRupees(Number(value))
     : String(value ?? "—");
@@ -94,7 +90,12 @@ function exportRows(rows: Row[], title: string, print: boolean) {
       '"'
     );
   }
-  const csv = [keys, ...rows.map((row) => keys.map((k) => row[k]))]
+  const csv = [
+    keys,
+    ...rows.map((row) =>
+      keys.map((k) => (k === "Machine" ? cell(k, row[k]) : row[k])),
+    ),
+  ]
     .map((row) => row.map(quote).join(","))
     .join("\r\n");
   const a = document.createElement("a");
@@ -150,10 +151,21 @@ function day(ago = 0) {
 }
 const fyLabel = (y: number) => "FY " + y + "–" + (y + 1);
 
-function series(data: Point[], from: string, to: string) {
+function series(
+  data: Point[],
+  from: string,
+  to: string,
+  interval: Data["interval"],
+) {
   const start = Date.parse(from),
     end = Date.parse(to);
-  const monthly = end - start >= 62 * 86400000;
+  const monthly = interval
+    ? interval === "month"
+    : end - start >= 62 * 86400000;
+  const showYear =
+    monthly &&
+    from.slice(0, 4) !== to.slice(0, 4) &&
+    from.slice(5, 7) === to.slice(5, 7);
   const values = new Map(data.map((p) => [p.name, p.value]));
   const points = new Map<string, Point>();
   for (let t = start; t <= end; t += 86400000) {
@@ -164,12 +176,21 @@ function series(data: Point[], from: string, to: string) {
         name: d.toLocaleDateString("en-IN", {
           month: "short",
           day: monthly ? undefined : "numeric",
+          year: showYear ? "2-digit" : undefined,
           timeZone: "UTC",
         }),
         value: values.get(key) || 0,
       });
   }
   return [...points.values()];
+}
+function reportDate(value: string) {
+  return new Date(value + "T00:00:00+05:30").toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  });
 }
 function RevenueCharts({
   points,
@@ -183,8 +204,19 @@ function RevenueCharts({
   const axes = (
     <>
       <CartesianGrid vertical={false} strokeDasharray="4 4" stroke="#dbe5f2" />
-      <XAxis dataKey="name" stroke="#8291a7" />
-      <YAxis width={70} stroke="#8291a7" tickFormatter={(v) => "₹" + v} />
+      <XAxis
+        dataKey="name"
+        stroke="#64748b"
+        minTickGap={12}
+        interval="preserveStartEnd"
+      />
+      <YAxis
+        width={62}
+        stroke="#64748b"
+        tickFormatter={(v) =>
+          "₹" + Number(v).toLocaleString("en-IN", { notation: "compact" })
+        }
+      />
       <Tooltip formatter={(v) => formatRupees(Number(v))} />
     </>
   );
@@ -195,7 +227,7 @@ function RevenueCharts({
         <div className="chart-total">
           Total Amount <b>{formatRupees(total)}</b>
         </div>
-        <div style={{ height: 290 }}>
+        <div className="monthly-plot">
           <ResponsiveContainer>
             <BarChart data={points}>
               {axes}
@@ -213,7 +245,7 @@ function RevenueCharts({
       </section>
       <section className="module-card revenue-chart">
         <h2>Food Kiosk Performance &amp; Revenue Trend</h2>
-        <div style={{ height: 370 }}>
+        <div className="trend-plot">
           <ResponsiveContainer>
             <AreaChart data={points} margin={{ right: 24, top: 18 }}>
               <defs>
@@ -230,7 +262,11 @@ function RevenueCharts({
                 fill="url(#revenue)"
                 stroke="#059669"
                 strokeWidth={4}
-                dot={{ r: 6, strokeWidth: 4, fill: "white" }}
+                dot={
+                  points.length > 20
+                    ? false
+                    : { r: 4, strokeWidth: 3, fill: "white" }
+                }
               />
             </AreaChart>
           </ResponsiveContainer>
@@ -259,15 +295,24 @@ export default function SalesReports({
   });
   const [filter, setFilter] = useState(draft);
   const { from, to, client, kiosk, method, q } = filter;
-  const [tab, setTab] = useState<keyof typeof labels>("transactions");
+  const [selected, setTab] = useState<keyof typeof labels>("transactions");
+  const tab = analytics && selected === "payments" ? "transactions" : selected;
   const [page, setPage] = useState(1),
     [refresh, setRefresh] = useState(0);
   const [result, setResult] = useState<{ url: string; data: Data }>();
   const [kiosks, setKiosks] = useState<Device[]>([]);
   useEffect(() => {
+    let live = true;
     api<{ devices: Device[] }>("/devices")
-      .then((r) => setKiosks(r.devices))
-      .catch((e) => setError(e.message));
+      .then((r) => {
+        if (live) setKiosks(r.devices);
+      })
+      .catch((e) => {
+        if (live) setError(e.message);
+      });
+    return () => {
+      live = false;
+    };
   }, [refresh]);
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -276,7 +321,7 @@ export default function SalesReports({
     from,
     to,
     view: analytics ? "analytics" : tab,
-    page: String(page),
+    page: analytics ? "1" : String(page),
   });
   if (client) params.set("clientId", client);
   if (kiosk) params.set("kioskId", kiosk);
@@ -313,8 +358,23 @@ export default function SalesReports({
     try {
       const d = await request<Data>(url + "&download=1", { token });
       exportRows(
-        d.rows,
-        labels[tab] + " · " + from + " to " + to + " IST · INR",
+        print && tab === "transactions"
+          ? d.rows.map((row) =>
+              Object.fromEntries(fields.map((k) => [k, display(row, k)])),
+            )
+          : d.rows,
+        labels[tab] +
+          " · " +
+          from +
+          " to " +
+          to +
+          " IST · INR" +
+          (print
+            ? " · " +
+              (tab === "dishes"
+                ? "Gross sales " + formatRupees(d.summary.gross ?? 0)
+                : "Paid " + formatRupees(d.summary.revenue))
+            : ""),
         print,
       );
     } catch (e) {
@@ -329,10 +389,11 @@ export default function SalesReports({
   const data = result?.url === url ? result.data : undefined;
   const s = data?.summary;
   const custom = draft.range === "custom";
-  const fields =
-    tab === "transactions"
+  const fields = analytics
+    ? []
+    : tab === "transactions"
       ? [
-          "Date",
+          "Date (IST)",
           "Client",
           "Kiosk",
           "Service",
@@ -340,17 +401,21 @@ export default function SalesReports({
           "Status",
           "Gateway Ref",
         ]
-      : Object.keys(data?.rows[0] || {});
+      : Object.keys(data?.rows?.[0] || {});
   function display(row: Row, k: string) {
     if (tab !== "transactions") return cell(k, row[k]);
     switch (k) {
-      case "Date":
+      case "Date (IST)":
         return new Date(
           String(row.IST).replace(" ", "T") + "+05:30",
         ).toLocaleString("en-IN", {
           timeZone: "Asia/Kolkata",
-          dateStyle: "short",
-          timeStyle: "short",
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: true,
         });
       case "Kiosk":
         return row.Machine
@@ -558,13 +623,14 @@ export default function SalesReports({
                 <option value="">All methods</option>
                 <option>UPI</option>
                 <option>CARD</option>
+                <option>CASH</option>
               </select>
             </label>
             <label>
               Search orders
               <input
                 type="search"
-                placeholder="Dish, token or payment ID"
+                placeholder="Dish, kiosk ID, token or payment ID"
                 value={draft.q}
                 maxLength={100}
                 onChange={(e) => setDraft({ ...draft, q: e.target.value })}
@@ -590,18 +656,79 @@ export default function SalesReports({
           </div>
         </details>
         {pending && (
-          <p>Click Apply Filter to update the results and enable exports.</p>
+          <p className="filter-prompt">
+            Apply the new filters to see results.{" "}
+            <button type="button" onClick={() => setDraft(filter)}>
+              Undo changes
+            </button>
+          </p>
         )}
       </form>
       {error && <p role="alert">{error}</p>}
-      {!data && !error && <p role="status">Loading sales…</p>}
-      {data && s && (
+      {!pending && !data && !error && <p role="status">Loading sales…</p>}
+      {!pending && data && s && (
         <>
-          {analytics ? (
+          <div className="report-summary">
+            <div>
+              <small>Order dates · IST</small>
+              <strong>
+                {reportDate(from)} – {reportDate(to)}
+              </strong>
+            </div>
+            {tab === "dishes" ? (
+              <>
+                <div>
+                  <small>Units sold</small>
+                  <strong>{s.units ?? "—"}</strong>
+                </div>
+                <div>
+                  <small>Gross dish sales</small>
+                  <strong>
+                    {s.gross === undefined ? "—" : formatRupees(s.gross)}
+                  </strong>
+                </div>
+              </>
+            ) : (
+              <>
+                <div>
+                  <small>Paid orders</small>
+                  <strong>{s.orders}</strong>
+                </div>
+                <div>
+                  <small>Paid amount</small>
+                  <strong>{formatRupees(s.revenue)}</strong>
+                </div>
+                <div>
+                  <small>Average order</small>
+                  <strong>
+                    {formatRupees(s.orders ? s.revenue / s.orders : 0)}
+                  </strong>
+                </div>
+              </>
+            )}
+            <div>
+              <small>Discounts</small>
+              <strong>{formatRupees(s.discount)}</strong>
+            </div>
+            <div>
+              <small>Tax</small>
+              <strong>{formatRupees(s.tax)}</strong>
+            </div>
+            <div>
+              <small>Packaging</small>
+              <strong>{formatRupees(s.packaging)}</strong>
+            </div>
+          </div>
+          {analytics && !s.orders ? (
+            <section className="module-card empty-note">
+              No paid orders for these filters. Simulated checkout is excluded
+              from sales.
+            </section>
+          ) : analytics ? (
             tab === "transactions" ? (
               <>
                 <RevenueCharts
-                  points={series(data.trend, from, to)}
+                  points={series(data.trend, from, to, data.interval)}
                   total={s.revenue}
                   annual={filter.range !== "custom"}
                 />
@@ -652,7 +779,9 @@ export default function SalesReports({
                       {data.rows.map((row, i) => (
                         <tr key={i}>
                           {fields.map((k) => (
-                            <td key={k}>{display(row, k)}</td>
+                            <td data-label={k} key={k}>
+                              {display(row, k)}
+                            </td>
                           ))}
                         </tr>
                       ))}
@@ -661,7 +790,9 @@ export default function SalesReports({
                 </div>
               ) : (
                 <p className="empty-note">
-                  No matching records. Try another period or kiosk.
+                  {tab === "payments"
+                    ? "No payment attempts for these filters."
+                    : "No paid orders for these filters. Simulated checkout is excluded from sales."}
                 </p>
               )}
               <div className="food-tools">
@@ -693,40 +824,6 @@ export default function SalesReports({
               </div>
             </section>
           )}
-          <div className="metrics-grid dashboard-metrics">
-            <PortalMetric
-              label="Paid orders"
-              value={s.orders}
-              detail="Selected dates"
-              icon={Receipt}
-              color="#2563eb"
-            />
-            <PortalMetric
-              label="Collections"
-              value={formatRupees(s.revenue)}
-              detail="Including tax"
-              icon={IndianRupee}
-              color="#059669"
-            />
-            <PortalMetric
-              label="Average order"
-              value={formatRupees(s.orders ? s.revenue / s.orders : 0)}
-              detail="Per paid order"
-              icon={ShoppingBag}
-              color="#7c3aed"
-            />
-            <PortalMetric
-              label="Tax"
-              value={formatRupees(s.tax)}
-              detail="Paid orders"
-              icon={Percent}
-              color="#ea580c"
-            />
-          </div>
-          <p>
-            Discounts {formatRupees(s.discount)} · Packaging{" "}
-            {formatRupees(s.packaging)} · Sales by order date in IST
-          </p>
         </>
       )}
     </div>

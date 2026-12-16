@@ -210,7 +210,7 @@ export default function Admin() {
               </div>
             </div>
             <div className="module-card">
-              <h2 className="mb-3 text-2xl font-bold">Top Items</h2>
+              <h2 className="mb-3 text-2xl font-bold">Top Items · Last 30 days</h2>
               <div className="space-y-3">
                 {summary.topItems.map((item) => (
                   <div key={item.name} className="flex items-center justify-between gap-4 border-b border-amber-100 pb-2 last:border-b-0">
@@ -319,7 +319,7 @@ export default function Admin() {
         </section>
       )}
 
-      {(activeTab==="reports" || activeTab==="analytics") && <SalesReports key={activeTab} analytics={activeTab==="analytics"}/>}
+      {(activeTab==="reports" || activeTab==="analytics") && <SalesReports analytics={activeTab==="analytics"}/>}
       {activeTab==="analytics" && (<section>
           <div className="module-card">
             <h2 className="mb-3 text-2xl font-bold">Activity Log</h2>
