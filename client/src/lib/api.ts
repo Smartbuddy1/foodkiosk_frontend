@@ -1,3 +1,4 @@
+import { ROLES } from "@food/shared";
 import type {
   AnalyticsSummaryDto,
   CategoryDto,
@@ -33,6 +34,20 @@ export type AuthUser = {
   name: string;
   role: Role;
 };
+
+function isFoodUser(user: unknown): user is AuthUser {
+  if (!user || typeof user !== "object") return false;
+  const account = user as Partial<AuthUser>;
+  return Number.isSafeInteger(account.id) && typeof account.email === "string" &&
+    typeof account.name === "string" && ROLES.some(role => role === account.role);
+}
+
+function validSession(token: unknown, user: unknown) {
+  if (typeof token !== "string" || !token.trim() || !isFoodUser(user)) {
+    throw new Error("Food API returned an incomplete sign-in response. Check the backend connection.");
+  }
+  return { token, user };
+}
 
 export type OrderInput = {
   orderType: OrderType;
@@ -87,15 +102,17 @@ export const api = {
     ),
   async login(email: string, password: string) {
     await verifyFoodService();
-    return request<{ token: string; user: AuthUser }>("/auth/login", {
+    const result = await request<{ token?: unknown; user?: unknown }>("/auth/login", {
       method: "POST",
       redirect: "error",
       body: JSON.stringify({ email, password })
     });
+    return validSession(result?.token, result?.user);
   },
   async me(token: string) {
     await verifyFoodService();
-    return request<{ user: AuthUser }>("/auth/me", { token, redirect: "error" });
+    const result = await request<{ user?: unknown }>("/auth/me", { token, redirect: "error" });
+    return validSession(token, result?.user);
   },
   adminSummary: (token: string,params="") =>
     request<{ summary: AnalyticsSummaryDto }>("/admin/analytics/summary"+params, { token }),
@@ -142,7 +159,13 @@ export const api = {
 };
 
 export function getStoredToken() {
-  return window.localStorage.getItem("food-kiosk-token");
+  const token = window.localStorage.getItem("food-kiosk-token");
+  // Older builds could store a token from another app alongside an undefined user.
+  if (token && (token === "undefined" || token === "null" || !getStoredUser())) {
+    clearAuth();
+    return null;
+  }
+  return token;
 }
 
 export function storeAuth(token: string, user: AuthUser) {
@@ -159,7 +182,8 @@ export function getStoredUser(): AuthUser | null {
   const raw = window.localStorage.getItem("food-kiosk-user");
   if (!raw) return null;
   try {
-    return JSON.parse(raw) as AuthUser;
+    const user: unknown = JSON.parse(raw);
+    return isFoodUser(user) ? user : null;
   } catch {
     return null;
   }
