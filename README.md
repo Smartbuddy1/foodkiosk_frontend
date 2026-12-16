@@ -60,6 +60,23 @@ alone. Check `/foodkiosk/api/health` for JSON containing `"ok":true` and
 `"service":"food-kiosk-api"`. The login form checks this before sending
 credentials. An HTML response means the SPA fallback handled the request.
 
+For the separate EC2 hosts, run the backend's `setup-private-api.sh` first.
+From this repository root run the command it prints. It uses the backend
+certificate fingerprint, checks the private HTTPS health response, and
+installs the trusted certificate and Food locations under `/etc/nginx`.
+It leaves your shared website configuration unchanged. Back up that file
+outside `conf.d`. Add this line once inside the existing HTTPS server above
+the Food static location, replacing any previous Food API proxy locations.
+
+```nginx
+include /etc/nginx/foodkiosk-api.inc;
+```
+
+Run `sudo nginx -t && sudo systemctl reload nginx` and check
+`/foodkiosk/api/health`. To roll back, remove that include and repeat the
+Nginx test and reload. Renew the backend certificate and update the trusted
+copy before its expiration.
+
 For a dedicated API domain, edit the published `food-config.js` and set
 the HTTPS origin without a path. This uses that origin's `/api/` and
 `/socket.io/`. The example hostname is a placeholder.
