@@ -20,6 +20,10 @@ export const API_URL = configuredOrigin
 export const SOCKET_URL = configuredOrigin || import.meta.env.VITE_SOCKET_URL || new URL(API_URL, window.location.origin).origin;
 export const SOCKET_PATH = useSiteProxy && !import.meta.env.VITE_SOCKET_URL ? appPath("socket.io") : "/socket.io";
 
+export function photoUrl(src: string) {
+  return src.startsWith("/menu/photos/") ? API_URL + src : src;
+}
+
 async function verifyFoodService() {
   const response = await fetch(API_URL + "/health", { cache: "no-store", redirect: "error" });
   const health = await response.json().catch(() => null);
@@ -85,6 +89,10 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   }
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
+    if (body.issues?.length) {
+      const issue = body.issues[0];
+      throw new Error([issue.path?.join(" · "), issue.message].filter(Boolean).join(" — "));
+    }
     throw new Error(body.message ?? `Request failed with ${response.status}`);
   }
 
@@ -125,7 +133,7 @@ export const api = {
       body: JSON.stringify({ status, override })
     }),
   adminMenuItems: (token: string) => request<{ items: MenuItemDto[] }>("/admin/menu/items", { token }),
-  adminCategories: (token: string) => request<{ categories: CategoryDto[] }>("/admin/menu/categories", { token }),
+  adminCategories: (token: string) => request<{ categories: CategoryDto[]; restaurantId: string }>("/admin/menu/categories", { token }),
   createMenuItem: (token: string, body: Record<string, unknown>) =>
     request<{ item: MenuItemDto }>("/admin/menu/items", {
       method: "POST",

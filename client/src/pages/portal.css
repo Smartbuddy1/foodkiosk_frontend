@@ -1,0 +1,205 @@
+.food-admin {
+  --brand:#5044dc; --ink:#17233b; --muted:#65748b; --line:#dfe5ef;
+  --side:236px; --bar:76px;
+  background:#f5f7fb; min-height:100dvh; color:var(--ink);
+  font:14px/1.5 "Inter","Segoe UI",system-ui,sans-serif;
+}
+.food-admin :where(button, input, select, textarea) {font:inherit}
+.food-admin button {min-height:36px; cursor:pointer}
+.food-admin button:disabled {cursor:not-allowed;opacity:.53}
+.food-admin :is(button,input,select,textarea,a):focus-visible {outline:3px solid #8582ed;outline-offset:2px}
+.food-admin h1,.food-admin h2,.food-admin h3 {font-weight:680;letter-spacing:-.025em;line-height:1.3}
+.food-admin h1 {font-size:23px}
+.food-admin h2 {font-size:18px}
+.food-admin h3 {font-size:15px}
+.food-admin p,.food-admin small {color:var(--muted)}
+.food-admin small {display:block; font-size:12px}
+.food-admin .topbar {position:fixed;inset:0 0 auto;height:var(--bar);display:flex;align-items:center;gap:26px;padding-right:3%;background:#fff;border-bottom:1px solid var(--line);z-index:20}
+.food-admin .brand {display:flex;width:var(--side);height:100%;align-items:center;justify-content:center;border-right:1px solid var(--line)}
+.food-admin .brand img {height:62px;max-width:160px;object-fit:contain}
+.food-admin .topbar-page-title {min-width:0}
+.food-admin .topbar-page-title p {font-size:12px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.food-admin .topbar-actions {margin-left:auto;display:flex;align-items:center;gap:10px}
+.food-admin .profile-menu-container {position:relative}
+.food-admin .profile-avatar-button {display:flex;align-items:center;gap:10px;font-weight:600}
+.food-admin .avatar-circle {width:40px;height:40px;background:#eeedff;color:var(--brand);display:grid;place-items:center;border-radius:50%}
+.food-admin .profile-dropdown-menu {position:absolute;right:0;top:52px;background:white;box-shadow:0 12px 30px #0b164720;border-radius:14px;width:min(275px,90vw);padding:18px;border:1px solid var(--line);overflow-wrap:anywhere}
+.food-admin .profile-dropdown-header {display:grid;gap:4px;padding-bottom:14px;margin-bottom:10px;border-bottom:1px solid var(--line)}
+.food-admin .profile-dropdown-item,.food-admin .sidebar-logout-btn {display:flex;align-items:center;gap:10px}
+.food-admin .mobile-nav-toggle,.food-admin .admin-nav-backdrop {display:none}
+.food-admin .admin-nav {position:fixed;inset:var(--bar) auto 0 0;width:var(--side);background:#101b31;color:#cbd6ec;display:flex;flex-direction:column;overflow-y:auto;padding:24px 16px 12px;z-index:30}
+.food-admin .admin-nav-label {font-size:10px;font-weight:700;letter-spacing:.14em;color:#91a1bf;padding:0 14px 14px}
+.food-admin .admin-nav button {display:flex;align-items:center;width:100%;gap:14px;min-height:46px;font-weight:570;border-radius:9px;padding:0 14px;margin-bottom:4px;text-align:left}
+.food-admin .admin-nav button:hover {background:#20304b}
+.food-admin .admin-nav button.active {background:linear-gradient(110deg,#5046de,#725bf1);color:white}
+.food-admin .admin-nav-footer {margin-top:auto;border-top:1px solid #ffffff25;padding-top:12px}
+.food-admin .admin-main {margin-left:var(--side);padding:calc(var(--bar) + 28px) clamp(18px,3vw,48px) 40px;display:flex;flex-direction:column;gap:20px;min-width:0}
+.food-admin .admin-main > * {min-width:0}
+.food-admin .admin-main > div:not([class]) {display:grid;gap:22px;grid-template-columns:minmax(0,1fr)}
+.food-admin :is(.module-card,.catalog-panel,.table-wrap,.metric-card,.quick-action-card) {min-width:0;background:#fff;border-radius:14px;border:1px solid var(--line);box-shadow:0 2px 4px #13295204}
+.food-admin .module-card {padding:22px}
+.food-admin .table-wrap,.food-admin .food-table {overflow:auto}
+.food-admin .module-card > .table-wrap {margin-top:16px}
+.food-admin table {width:100%;border-collapse:collapse;font-size:14px;text-align:left}
+.food-admin :is(th,td) {padding:15px 18px;text-align:left;border-bottom:1px solid #e9edf4;vertical-align:middle}
+.food-admin td {overflow-wrap:anywhere;min-width:90px}
+.food-admin tr:last-child td {border-bottom:0}
+.food-admin tr:hover td {background:#fafbff}
+.food-admin td[colspan] {text-align:center;padding:44px 14px;color:var(--muted)}
+.food-admin th,.food-admin .product-heading {background:#f8f9fc;color:#586680;white-space:nowrap;text-transform:uppercase;letter-spacing:.055em;font-size:11px;font-weight:700}
+.food-admin td:has(button + button) {min-width:165px}
+.food-admin td button + button {margin-top:6px}
+.food-admin .badge {padding:5px 11px;display:inline-flex;align-items:center;min-height:28px;border-radius:25px;font-size:12px;font-weight:650}
+.food-admin .good,.food-admin [role=status] {background:#e4f7ee;color:#08784e}
+.food-admin .warn,.food-admin .bad {background:#fff2e2;color:#a05012}
+.food-admin [role=alert],.food-admin [role=status] {padding:12px 16px;border-radius:10px;overflow-wrap:anywhere}
+.food-admin [role=alert] {color:#a62b33;background:#fff1f1}
+.food-admin :is(.primary-button,.secondary-button,.ghost-button,.muted-btn,.icon-btn,.back-link) {
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 14px;
+  border-radius:9px;font-weight:620;min-height:42px;font-size:13px;line-height:1.3;white-space:nowrap;
+  transition:background .15s;
+}
+.food-admin .primary-button {color:white;background:var(--brand);box-shadow:0 2px 4px #4338ca20}
+.food-admin .primary-button:hover {background:#4033b8}
+.food-admin .secondary-button {border:1px solid #d5dce9;background:#fff;color:#233355}
+.food-admin :is(.muted-btn,.ghost-button,.back-link){color:#4437bf;background:#efefff}
+.food-admin .back-link {align-self:flex-start}
+.food-admin .icon-btn {width:38px;min-height:38px;padding:0}
+.food-admin :is(.secondary-button,.icon-btn,.ghost-button,.muted-btn):hover {background:#f1f4fb}
+.food-admin .danger {color:#be3646}
+.food-admin .icon-btn.danger:hover {background:#ffedf0}
+.food-admin :is(.row-head,.dashboard-card-header,.flow-actions) {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.food-admin :is(.row-head,.dashboard-card-header)>:first-child {margin-right:auto}
+.food-admin .dashboard-card-header {margin-bottom:16px}
+.food-admin .flow-actions {justify-content:flex-end}
+.food-admin label {display:grid;min-width:0;gap:7px;font-size:13px;font-weight:620;color:#35425b}
+.food-admin :is(input:not([type=checkbox]):not([type=file]),select,textarea) {
+  min-width:0;width:100%;border:1px solid #d4dce8;border-radius:9px;padding:9px 12px;background:#fff;color:var(--ink);
+  min-height:42px;font-size:14px;font-weight:400;line-height:1.4;
+}
+.food-admin input::placeholder,.food-admin textarea::placeholder {color:#8390a6}
+.food-admin input[type=checkbox] {width:18px;height:18px;accent-color:var(--brand)}
+.food-admin .check-field {display:flex;align-items:center;gap:9px}
+.food-admin .device-register,.food-admin .settings-grid {display:grid;gap:18px;align-items:end;grid-template-columns:repeat(2,minmax(0,1fr));margin:16px 0}
+.food-admin .device-register {grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;margin-bottom:0}
+.food-admin .analytics-filter-grid {grid-template-columns:minmax(0,300px);margin:0}
+.food-admin .analytics-filter-card {padding:14px 20px}
+.food-admin .editor-modal-shell {position:fixed;inset:0;z-index:45;display:grid;place-items:center;padding:16px}
+.food-admin .editor-modal-backdrop {position:absolute;inset:0;background:#111d3675}
+.food-admin .editor-modal-content {position:relative;width:min(610px,100%);max-height:90dvh;overflow:auto}
+.food-admin .metrics-grid,.food-admin .dashboard-two-col,.food-admin .quick-actions-grid {display:grid;gap:18px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.food-admin .metrics-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr))}
+.food-admin .metric-card {display:grid;gap:6px;position:relative;padding:18px}
+.food-admin .metric-title {color:#55657b;font-size:13px;font-weight:600;padding-right:34px}
+.food-admin .metric-value {font-size:clamp(20px,1.7vw,28px);font-weight:700;letter-spacing:-.04em;overflow-wrap:anywhere}
+.food-admin .trend-pill {color:var(--muted);font-size:12px}
+.food-admin .metric-icon-box {position:absolute;right:15px;top:14px;color:#fff;padding:7px;border-radius:10px}
+.food-admin .quick-actions-title {margin-bottom:12px}
+.food-admin .quick-action-card {display:flex;align-items:center;gap:14px;padding:18px;text-align:left}
+.food-admin .quick-action-card>svg {margin-left:auto;color:var(--muted)}
+.food-admin .quick-action-icon-box {padding:12px;color:#5541c8;background:#f2efff;border-radius:10px}
+.food-admin .quick-action-card:hover {border-color:#a6a4ee}
+.food-admin .empty-note {padding:14px 0}
+.food-admin .catalog {display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+.food-admin .catalog .row-head h2 {font-size:21px}
+.food-admin .catalog .row-head p {margin-top:4px;font-size:13px}
+.food-admin .catalog-panel {overflow:hidden}
+.food-admin .product-tools {display:grid;grid-template-columns:minmax(180px,1fr) minmax(155px,22%) minmax(160px,20%);gap:12px;padding:18px}
+.food-admin .product-tools label {position:relative}
+.food-admin .product-tools label svg {position:absolute;left:12px;top:13px;color:var(--muted)}
+.food-admin .product-tools input[type=search] {padding-left:39px}
+.food-admin .product-row {display:grid;align-items:center;gap:12px;grid-template-columns:minmax(160px,2fr) minmax(85px,1fr) minmax(88px,.7fr) 117px 128px;padding:15px 20px;border-top:1px solid #e9edf4;overflow-wrap:anywhere}
+.food-admin .product-heading {padding-block:12px}
+.food-admin .product-name,.food-admin .product-actions {display:flex;align-items:center;gap:10px;min-width:0}
+.food-admin .product-name :is(img,.missing-photo) {width:52px;height:52px;object-fit:cover;border-radius:10px;flex-shrink:0}
+.food-admin .missing-photo {display:grid;place-items:center;background:#f1f4fa;color:#748198}
+.food-admin .product-name small {margin-top:4px}
+.food-admin .product-actions .secondary-button {min-height:36px}
+.food-admin .stock {font-size:12px;display:flex;align-items:center;justify-content:flex-start;gap:8px;font-weight:620;color:#667289}
+.food-admin .stock i {display:flex;align-items:center;justify-content:flex-start;width:32px;border-radius:16px;background:#98a3b3;padding:3px}
+.food-admin .stock i::before {content:"";border-radius:50%;background:white;width:14px;height:14px}
+.food-admin .stock[aria-checked=true] {color:#087a55}
+.food-admin .stock[aria-checked=true] i {justify-content:flex-end;background:#139364}
+.food-admin .catalog-empty {text-align:center;border-top:1px solid var(--line);padding:50px 18px;display:grid;justify-items:center;gap:10px}
+.food-admin .catalog-empty svg {color:var(--brand)}
+.food-admin .product-dialog {padding:0;color:var(--ink);margin:auto;width:min(640px,94vw);max-width:100%;max-height:92dvh;border:0;border-radius:16px;box-shadow:0 20px 80px #11183335;overscroll-behavior:contain}
+.food-admin .product-dialog::backdrop {background:#0c173568;backdrop-filter:blur(3px)}
+body:has(.product-dialog[open]) {overflow:hidden}
+.food-admin .product-dialog header,.food-admin .product-dialog footer {position:sticky;top:0;display:flex;align-items:center;gap:12px;justify-content:space-between;background:white;padding:14px 22px;border-bottom:1px solid var(--line);z-index:2}
+.food-admin .product-dialog footer {top:auto;bottom:0;flex-wrap:wrap;justify-content:flex-end;border-top:1px solid var(--line);border-bottom:0}
+.food-admin .product-dialog footer p {flex-basis:100%}
+.food-admin .product-dialog .flow-actions {padding:0 22px 18px}
+.food-admin .editor-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:20px 22px}
+.food-admin .editor-fields :is(.option-set,.wide,.photo-input) {grid-column:1/-1}
+.food-admin .photo-input {display:grid;align-items:center;grid-template-columns:140px minmax(0,1fr);gap:18px}
+.food-admin .photo-input :is(.missing-photo,img) {width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}
+.food-admin .photo-input small {margin:5px 0 10px}
+.food-admin .photo-input .secondary-button {cursor:pointer}
+.food-admin .photo-input .secondary-button:focus-within {outline:2px solid var(--brand)}
+.food-admin .option-set {border-top:1px solid var(--line);padding-top:14px}
+.food-admin .option-line {display:grid;grid-template-columns:1fr minmax(72px,25%) auto;align-items:end;gap:8px;margin-top:10px}
+.food-admin .cat-list {padding:0 22px;overflow-wrap:anywhere}
+.food-admin .cat-list .row-head {padding:8px 0;border-top:1px solid var(--line)}
+.food-admin .cat-list span {flex:1;min-width:0}
+@media(max-width:1050px) {
+ .food-admin {--side:196px}
+ .food-admin .admin-main {padding-inline:18px}
+ .food-admin .device-register {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .food-admin .device-register>button {justify-self:start}
+}
+@media(max-width:940px) {
+ .food-admin {--side:0px;--bar:66px}
+ .food-admin .brand,.food-admin .profile-name {display:none}
+ .food-admin .mobile-nav-toggle {display:grid;place-items:center;position:absolute;left:12px;width:38px}
+ .food-admin .topbar {padding:0 15px 0 60px;gap:8px}
+ .food-admin h1 {font-size:19px}
+ .food-admin .admin-nav {display:none}
+ .food-admin .admin-nav.is-open {display:flex;width:min(268px,82vw);top:0}
+ .food-admin .admin-nav-backdrop {display:block;position:fixed;inset:0;background:#0b142d66;z-index:29}
+ .food-admin .admin-main {padding-top:calc(var(--bar) + 18px)}
+}
+@media(max-width:750px) {
+ .food-admin .product-heading {display:none}
+ .food-admin .product-row:not(.product-heading) {grid-template-columns:minmax(0,1fr) auto;padding:15px;gap:10px}
+ .food-admin .product-name {grid-column:1/-1}
+ .food-admin .product-row>strong {text-align:right}
+ .food-admin .product-tools {grid-template-columns:repeat(2,minmax(0,1fr));padding:14px;gap:8px}
+ .food-admin .product-tools label {grid-column:1/-1}
+ .food-admin .product-tools select {font-size:12px;padding-inline:6px}
+ .food-admin .catalog>.row-head>div {width:100%}
+ .food-admin .dashboard-two-col,.food-admin .quick-actions-grid,.food-admin .device-register,.food-admin .settings-grid {grid-template-columns:minmax(0,1fr)}
+ .food-admin .module-card {padding:16px}
+ .food-admin .device-register>button {justify-self:stretch}
+ .food-admin .admin-main {padding-inline:12px;gap:14px}
+ .food-admin .photo-input {grid-template-columns:90px minmax(0,1fr);gap:10px}
+ .food-admin .product-dialog :is(header,footer,.editor-fields) {padding:14px}
+ .food-admin .table-wrap table {min-width:680px}
+ .food-admin .product-dialog header {position:static}
+}
+@media(max-width:480px) {
+ .food-admin .editor-fields {grid-template-columns:minmax(0,1fr)}
+ .food-admin .metrics-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .food-admin .metric-card {padding:12px}
+ .food-admin .metric-icon-box {display:none}
+ .food-admin .metric-title {padding:0}
+ .food-admin .catalog>.row-head {gap:6px}
+ .food-admin .catalog>.row-head :is(a,button) {padding:0 9px;font-size:12px}
+ .food-admin .product-actions {gap:4px}
+}
+
+.food-admin .badge {white-space:nowrap}
+.food-admin .profile-dropdown-item {width:100%;font-weight:600}
+.food-admin .profile-dropdown-item:hover {color:var(--brand)}
+.food-admin td[data-label=Actions]:has(button) {display:flex;flex-wrap:wrap;gap:6px}
+.food-admin td[data-label=Actions] button+button {margin:0}
+@media(max-width:750px) {
+ .food-admin .responsive-list table,.food-admin .responsive-list tbody,.food-admin .responsive-list tr {display:block;min-width:0;width:100%}
+ .food-admin .responsive-list thead {display:none}
+ .food-admin .responsive-list tr {padding:12px 14px;border-top:1px solid var(--line)}
+ .food-admin .responsive-list tr:first-child {border-top:none}
+ .food-admin .responsive-list td[data-label] {display:flex;align-items:center;justify-content:flex-end;gap:6px;text-align:right;border:none;min-width:0;padding:7px 0;flex-wrap:wrap}
+ .food-admin .responsive-list td[data-label]::before {content:attr(data-label);font-weight:600;color:var(--muted);margin-right:auto;font-size:12px}
+ .food-admin .responsive-list td[data-label=Actions]::before {display:none}
+ .food-admin .responsive-list td[data-label=Actions] > * {flex:1;padding:0 8px}
+ .food-admin .catalog>.row-head .primary-button {flex-grow:1}
+}

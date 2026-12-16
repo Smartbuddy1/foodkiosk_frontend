@@ -11,11 +11,16 @@ type Token = {
 };
 
 export default function TokenDisplay() {
+  const [now, setNow] = useState(new Date());
   const [tokens, setTokens] = useState<Token[]>([]);
 
   useEffect(() => {
-    api.readyTokens().then((response) => setTokens(response.tokens)).catch(() => setTokens([]));
+    let active = true;
+    const refresh = () => api.readyTokens().then(({tokens}) => { if (active) setTokens(tokens); }).catch(() => {});
+    void refresh();
+    const timer = setInterval(() => { setNow(new Date()); void refresh(); }, 15000);
     const socket = io(SOCKET_URL, { path: SOCKET_PATH, auth: { publicDisplay: true, restaurantId:new URLSearchParams(location.search).get("restaurantId") } });
+    socket.on("connect", refresh);
     socket.on("order:status", (token: Token) => {
       setTokens((current) => {
         if (token.status !== "ready") return current.filter((candidate) => candidate.id !== token.id);
@@ -23,6 +28,8 @@ export default function TokenDisplay() {
       });
     });
     return () => {
+      active = false;
+      clearInterval(timer);
       socket.disconnect();
     };
   }, []);
@@ -34,7 +41,7 @@ export default function TokenDisplay() {
           <p className="text-2xl font-bold text-bun">Food Kiosk</p>
           <h1 className="text-6xl font-bold">Ready Orders</h1>
         </div>
-        <p className="text-3xl font-bold">{new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
+        <p className="text-3xl font-bold">{now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
       </header>
 
       <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">

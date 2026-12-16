@@ -14,26 +14,32 @@ type Device = {
 export default function Devices({
   clients,
 }: {
-  clients?: { id: string; name: string }[];
+  clients?: { id: string; name: string; isActive?: boolean }[];
 }) {
+  const [saving, setSaving] = useState(false);
+  const active = clients?.filter(c => c.isActive !== false);
   const [devices, setDevices] = useState<Device[]>([]);
+  const [loadError,setLoadError]=useState("");
   const [error, setError] = useState("");
   const [key, setKey] = useState("");
   const token = getStoredToken() || "";
   async function load() {
     const res = await request<{ devices: Device[] }>("/devices", { token });
-    setError("");
+    setLoadError("");
     setDevices(res.devices);
   }
   useEffect(() => {
-    const refresh = () => load().catch((e) => setError(e.message));
+    const refresh = () => load().catch((e) => setLoadError(e.message));
     void refresh();
     const t = setInterval(refresh, 8000);
     return () => clearInterval(t);
   }, [token]);
   async function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const values = Object.fromEntries(new FormData(event.currentTarget));
+    if (saving || key) return;
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form));
+    setSaving(true);setError("");
     try {
       const res = await request<{ key: string }>("/devices", {
         token,
@@ -41,43 +47,41 @@ export default function Devices({
         body: JSON.stringify(values),
       });
       setKey(res.key);
+      form.reset();
       await load();
     } catch (e) {
       setError(String(e));
-    }
+    } finally { setSaving(false); }
   }
   return (
     <>
-      {error && <p role="alert">{error}</p>}
-      {clients && (
-        <form className="module-card settings-grid" onSubmit={add}>
-          <label>
-            Client
-            <select name="restaurantId" required>
-              {clients.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Kiosk name
-            <input name="name" required maxLength={100} />
-          </label>
-          <button className="primary-button">Register kiosk</button>
-        </form>
-      )}
+      {(error || loadError) && <p role="alert">{error || loadError}</p>}
+      {active && (active.length ? (
+        <section className="module-card">
+          <h2>Register a kiosk</h2>
+          <form className="device-register" onSubmit={add}>
+            <label>Client
+              <select name="restaurantId" required defaultValue="">
+                <option value="" disabled>Select a client</option>
+                {active.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </label>
+            <label>Kiosk name
+              <input name="name" required pattern={".*\\S.*"} maxLength={100} placeholder="e.g. Main counter" />
+            </label>
+            <button disabled={saving || !!key} className="primary-button">{saving ? "Registering…" : "Register kiosk"}</button>
+          </form>
+        </section>
+      ) : <div className="module-card"><h2>Register a kiosk</h2><p>Add or activate a client in Clients before registering a kiosk.</p></div>)}
       {key && (
         <div className="module-card">
-          <label>
-            Copy this pairing key to the device’s KIOSK_KEY
-            <input readOnly value={key} onFocus={(e) => e.target.select()} />
+          <label>Save this pairing key as KIOSK_KEY on the device. It is shown only once.
+            <input readOnly value={key} onFocus={e => e.target.select()} />
           </label>
-          <button onClick={() => setKey("")}>Done</button>
+          <button className="secondary-button" onClick={() => setKey("")}>Done</button>
         </div>
       )}
-      <div className="table-wrap">
+      <div className="table-wrap responsive-list">
         <table>
           <thead>
             <tr>
@@ -97,9 +101,9 @@ export default function Devices({
             )}
             {devices.map((d) => (
               <tr key={d.id}>
-                <td>{d.name}</td>
-                <td>{d.restaurant.name}</td>
-                <td>
+                <td data-label="Kiosk">{d.name}</td>
+                <td data-label="Client">{d.restaurant.name}</td>
+                <td data-label="Status">
                   <span
                     className={
                       "badge " + (d.status === "Online" ? "good" : "warn")
@@ -111,18 +115,19 @@ export default function Devices({
                     <small className="block">{d.issue}</small>
                   )}
                 </td>
-                <td>
+                <td data-label="Last seen">
                   {d.lastSeen ? new Date(d.lastSeen).toLocaleString() : "Never"}
                 </td>
-                <td>
+                <td data-label="Agent / Update">
                   {d.agentVersion || "Unknown"} /{" "}
                   {d.updateStatus || "Not reported"}
                 </td>
                 {clients && (
-                  <td>
+                  <td data-label="Actions">
                     <button
                       className="ghost-button"
                       onClick={async () => {
+                        setError("");
                         try {
                           await request("/devices/" + d.id, {
                             method: "PATCH",
@@ -146,6 +151,7 @@ export default function Devices({
                         d.updateStatus === "Development"
                       }
                       onClick={async () => {
+                        setError("");
                         try {
                           await request("/devices/" + d.id + "/check-update", {
                             method: "POST",

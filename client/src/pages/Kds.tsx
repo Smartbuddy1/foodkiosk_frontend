@@ -164,7 +164,7 @@ export default function Kds() {
 
                 <div className="mt-4 flex items-center justify-between gap-3">
                   <strong className="text-xl">{formatRupees(order.total)}</strong>
-                  {next && (
+                  {next && user?.role !== "admin" && (
                     <button className="flex items-center gap-2 rounded-md bg-ember px-5 font-bold text-white" onClick={() => moveOrder(order)}>
                       <CheckCircle2 size={22} />
                       {labelFor(order.status)}

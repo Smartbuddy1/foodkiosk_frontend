@@ -25,6 +25,7 @@ export default function SuperAdmin() {
   const [payments,setPayments]=useState({count:0,revenue:0});
   const [error,setError]=useState("");
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
+  const [creating,setCreating] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [formData, setFormData] = useState({
@@ -35,6 +36,7 @@ export default function SuperAdmin() {
   });
 
   const loadData = async () => {
+    setError("");
     try {
       const token = getStoredToken();
       if (!token) return;
@@ -59,6 +61,8 @@ export default function SuperAdmin() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if(creating) return;
+    setCreating(true);setError("");
     try {
       const token = getStoredToken();
       const res = await fetch(API_URL + "/super-admin/restaurants", {
@@ -81,10 +85,11 @@ export default function SuperAdmin() {
       }
     } catch (err) {
       setError(String(err));
-    }
+    } finally {setCreating(false);}
   };
 
   const toggleStatus = async (id: string, currentStatus: boolean) => {
+    if(!confirm(currentStatus?"Suspend this client and disable its kiosks?":"Reactivate this client?")) return;
     try {
       const token = getStoredToken();
       const res=await fetch(API_URL + "/super-admin/restaurants/" + id, {
@@ -114,13 +119,13 @@ export default function SuperAdmin() {
             <PortalMetric label="Paid Revenue" value={formatRupees(payments.revenue)} detail="Captured payments" icon={IndianRupee} color="#047857"/>
           </div>
           <section className="quick-actions-section"><h2 className="quick-actions-title">Quick Actions</h2><div className="quick-actions-grid">
-            <button className="quick-action-card" onClick={()=>setShowModal(true)}><span className="quick-action-icon-box tone-emerald"><Users/></span><div className="quick-action-info"><h3>Add Client</h3><p>Register a client and admin account</p></div><ArrowRight/></button>
+            <button className="quick-action-card" onClick={()=>{setError("");setShowModal(true)}}><span className="quick-action-icon-box tone-emerald"><Users/></span><div className="quick-action-info"><h3>Add Client</h3><p>Register a client and admin account</p></div><ArrowRight/></button>
             <button className="quick-action-card" onClick={()=>setPage("Kiosks")}><span className="quick-action-icon-box tone-amber"><Monitor/></span><div className="quick-action-info"><h3>Assign Kiosk</h3><p>Link a machine to a client</p></div><ArrowRight/></button>
           </div></section><FleetCharts trend={trend} statuses={statuses}/></>}
-        <section className="module-card"><div className="dashboard-card-header"><h2>Registered clients</h2>{page==="Clients" && <button className="primary-button" onClick={()=>setShowModal(true)}>Add Client</button>}</div>
-        <div className="table-wrap"><table><thead><tr>{["Client","Admin","Kiosks","Status","Actions"].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>
-          {restaurants.map(r=><tr key={r.id}><td>{r.name}</td><td>{r.users[0]?.email}</td><td>{r._count.kiosks}</td><td><button className={"badge "+(r.isActive?"good":"bad")} onClick={()=>toggleStatus(r.id,r.isActive)}>{r.isActive?"Active":"Suspended"}</button></td><td><a className="ghost-button" href={appPath("admin?client=" + encodeURIComponent(r.id))}>Open dashboard</a></td></tr>)}
-          {!restaurants.length && <tr><td colSpan={5}>{loading?"Loading clients":"No clients registered."}</td></tr>}
+        <section className="module-card"><div className="dashboard-card-header"><h2>Registered clients</h2>{page==="Clients" && <button className="primary-button" onClick={()=>{setError("");setShowModal(true)}}>Add Client</button>}</div>
+        <div className="table-wrap responsive-list"><table><thead><tr>{["Client","Admin","Products","Kiosks","Status","Actions"].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>
+          {restaurants.map(r=><tr key={r.id}><td data-label="Client">{r.name}</td><td data-label="Admin">{r.users[0]?.email}</td><td data-label="Products">{r._count.menuItems}</td><td data-label="Kiosks">{r._count.kiosks}</td><td data-label="Status"><button className={"badge "+(r.isActive?"good":"bad")} onClick={()=>toggleStatus(r.id,r.isActive)}>{r.isActive?"Active":"Suspended"}</button></td><td data-label="Actions"><a className="ghost-button" href={appPath("admin?client=" + encodeURIComponent(r.id))}>Open dashboard</a></td></tr>)}
+          {!restaurants.length && <tr><td colSpan={6}>{loading?"Loading clients":"No clients registered."}</td></tr>}
         </tbody></table></div></section>
         {showModal && (
           <div className="editor-modal-shell editor-modal-kioskAdmins" role="dialog" aria-modal="true" aria-labelledby="new-client-title">
@@ -133,9 +138,9 @@ export default function SuperAdmin() {
                   <label className="setting-field">Restaurant name<input autoFocus required minLength={2} value={formData.restaurantName} onChange={e=>setFormData({...formData,restaurantName:e.target.value})}/></label>
                   <label className="setting-field">Admin name<input required minLength={2} value={formData.adminName} onChange={e=>setFormData({...formData,adminName:e.target.value})}/></label>
                   <label className="setting-field">Admin email<input type="email" required value={formData.adminEmail} onChange={e=>setFormData({...formData,adminEmail:e.target.value})}/></label>
-                  <label className="setting-field">Admin password<input type="password" autoComplete="new-password" required minLength={8} value={formData.adminPassword} onChange={e=>setFormData({...formData,adminPassword:e.target.value})}/></label>
+                  <label className="setting-field">Admin password<input type="password" autoComplete="new-password" required minLength={6} maxLength={72} value={formData.adminPassword} onChange={e=>setFormData({...formData,adminPassword:e.target.value})}/></label>
                 </div>
-                <div className="flow-actions"><button className="ghost-button" type="button" onClick={()=>setShowModal(false)}>Cancel</button><button className="primary-button">Create client</button></div>
+                <div className="flow-actions"><button className="ghost-button" type="button" onClick={()=>setShowModal(false)}>Cancel</button><button disabled={creating} className="primary-button">{creating?"Creating…":"Create client"}</button></div>
               </form>
             </div>
           </div>

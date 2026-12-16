@@ -4,6 +4,7 @@ import {FleetCharts} from "./FleetCharts";
 import {PortalMetric} from "./PortalMetric";
 import {Receipt,IndianRupee,ShoppingBag,Clock} from "lucide-react";
 import AdminShell from "./AdminShell";
+import Products from "./Products";
 import Devices from "./Devices";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
@@ -21,7 +22,7 @@ import {
   YAxis
 } from "recharts";
 import { Download, LogOut, RefreshCw, Save, ToggleLeft, ToggleRight, UserPlus } from "lucide-react";
-import type { AnalyticsSummaryDto, CategoryDto, MenuItemDto, OrderDto, OrderStatus } from "@food/shared";
+import type { AnalyticsSummaryDto, OrderDto, OrderStatus } from "@food/shared";
 import { API_URL, request, api, clearAuth, getStoredToken, getStoredUser } from "../lib/api";
 import { formatRupees, statusTone } from "../lib/format";
 
@@ -32,11 +33,10 @@ const statusOptions: OrderStatus[] = ["new", "preparing", "ready", "collected", 
 
 export default function Admin() {
   const token = getStoredToken();
-  const [activeTab, setActiveTab] = useState<Tab>("dashboard");
+  const [activeTab, setActiveTab] = useState<Tab>(() => location.hash === "#products" ? "menu" : "dashboard");
+  const [retry, refresh] = useState(0);
   const [summary, setSummary] = useState<AnalyticsSummaryDto | null>(null);
   const [orders, setOrders] = useState<OrderDto[]>([]);
-  const [menuItems, setMenuItems] = useState<MenuItemDto[]>([]);
-  const [categories, setCategories] = useState<CategoryDto[]>([]);
   const [promos, setPromos] = useState<Array<Record<string, unknown>>>([]);
   const [staff, setStaff] = useState<Array<Record<string, unknown>>>([]);
   const [settings, setSettings] = useState<Record<string, unknown> | null>(null);
@@ -46,16 +46,6 @@ export default function Admin() {
   const [paymentFilter, setPaymentFilter] = useState("");
   const user = getStoredUser();
 
-  const [editing,setEditing]=useState<number|null>(null);
-  const [notice,setNotice]=useState("");
-  const [menuForm, setMenuForm] = useState({
-    name: "",
-    description: "",
-    categoryId: "",
-    price: "",
-    imageUrl: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=900&q=80",
-    isVeg: true
-  });
   const [promoForm, setPromoForm] = useState({
     code: "",
     discountType: "percentage",
@@ -83,58 +73,45 @@ export default function Admin() {
     return query ? `?${query}` : "";
   }, [kioskId,paymentFilter, statusFilter]);
 
-  async function loadAll(currentToken = token) {
-    if (!currentToken) return;
-    setError("");
-    try {
-      const fleet=await request<{devices:{id:string;name:string;status:string}[]}>("/devices",{token:currentToken});
-      setDevices(fleet.devices);
-      const [summaryRes, ordersRes, menuRes, categoriesRes, promosRes, staffRes, settingsRes, activityRes] =
-        await Promise.all([
-          api.adminSummary(currentToken,"?kioskId="+encodeURIComponent(kioskId || "")),
-          activeTab==="orders"?api.adminOrders(currentToken, orderParams):Promise.resolve({orders:[]}),
-          api.adminMenuItems(currentToken),
-          api.adminCategories(currentToken),
-          api.promos(currentToken),
-          api.staff(currentToken),
-          api.settings(currentToken),
-          api.activity(currentToken)
-        ]);
-      setSummary(summaryRes.summary);
-      setOrders(ordersRes.orders);
-      setMenuItems(menuRes.items);
-      setCategories(categoriesRes.categories);
-      setPromos(promosRes.promos);
-      setStaff(staffRes.staff);
-      setSettings(settingsRes.settings);
-      setActivity(activityRes.activity);
-      setMenuForm((current) => ({
-        ...current,
-        categoryId: current.categoryId || String(categoriesRes.categories[0]?.id ?? "")
-      }));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to load admin data");
-    }
-  }
+  useEffect(() => {
+    let active = true;
+    if (token) void api.settings(token).then(({settings})=>{
+      if(active)setSettings(settings);
+    }).catch(()=>{ /* Other tabs can still load independently. */ });
+    return () => { active = false; };
+  }, [token]);
 
   useEffect(() => {
-    if(activeTab==="reports" || activeTab==="kiosks") return;
-    void loadAll();
-  }, [token, orderParams,activeTab]);
-
-  async function toggleAvailability(item: MenuItemDto) {
     if (!token) return;
-    try {
-      await api.updateMenuItem(token, item.id, { isAvailable: !item.isAvailable });
-      setMenuItems((current) =>
-        current.map((candidate) =>
-          candidate.id === item.id ? { ...candidate, isAvailable: !candidate.isAvailable } : candidate
-        )
-      );
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to update item");
+    let live = true;
+    setError("");
+    async function load(currentToken: string) {
+      if (activeTab === "dashboard" || activeTab === "orders") {
+        const fleet = request<{ devices: typeof devices }>("/devices", { token: currentToken });
+        if (activeTab === "dashboard") {
+          const [data, list] = await Promise.all([api.adminSummary(currentToken, "?kioskId=" + encodeURIComponent(kioskId)), fleet]);
+          if (live) { setSummary(data.summary); setDevices(list.devices); }
+        } else {
+          const [data, list] = await Promise.all([api.adminOrders(currentToken, orderParams), fleet]);
+          if (live) { setOrders(data.orders); setDevices(list.devices); }
+        }
+      } else if (activeTab === "analytics") {
+        const data = await api.activity(currentToken);
+        if (live) setActivity(data.activity);
+      } else if (activeTab === "promos") {
+        const data = await api.promos(currentToken);
+        if (live) setPromos(data.promos);
+      } else if (activeTab === "staff") {
+        const data = await api.staff(currentToken);
+        if (live) setStaff(data.staff);
+      } else if (activeTab === "settings") {
+        const data = await api.settings(currentToken);
+        if (live) setSettings(data.settings);
+      }
     }
-  }
+    void load(token).catch(err => { if (live) setError(err.message); });
+    return () => { live = false; };
+  }, [token, orderParams, activeTab, retry]);
 
   async function updateStatus(order: OrderDto, status: OrderStatus) {
     if (!token) return;
@@ -164,29 +141,6 @@ export default function Admin() {
     window.URL.revokeObjectURL(url);
   }
 
-  async function createMenuItem(event: FormEvent) {
-    event.preventDefault();
-    if (!token) return;
-    try {
-      const product={
-        categoryId: Number(menuForm.categoryId),
-        name: menuForm.name,
-        description: menuForm.description,
-        price: Number(menuForm.price),
-        imageUrl: menuForm.imageUrl,
-        isVeg: menuForm.isVeg,
-      };
-      if(editing) await api.updateMenuItem(token,editing,product);
-      else await api.createMenuItem(token,{...product,variants:[{label:"Regular",priceDelta:0}]});
-      setNotice(editing?"Product updated":"Product added");
-      setEditing(null);
-      setMenuForm((current) => ({ ...current, name: "", description: "", price: "" }));
-      await loadAll();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to create menu item");
-    }
-  }
-
   async function createPromo(event: FormEvent) {
     event.preventDefault();
     if (!token) return;
@@ -198,7 +152,7 @@ export default function Admin() {
         maxUses: Number(promoForm.maxUses)
       });
       setPromoForm((current) => ({ ...current, code: "" }));
-      await loadAll();
+      refresh(n => n + 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to create promo");
     }
@@ -210,7 +164,7 @@ export default function Admin() {
     try {
       await api.createStaff(token, staffForm);
       setStaffForm({ name: "", email: "", password: "", role: "kitchen" });
-      await loadAll();
+      refresh(n => n + 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to create staff account");
     }
@@ -219,11 +173,18 @@ export default function Admin() {
   const sections:Record<string,Tab>={Dashboard:"dashboard",Products:"menu",Orders:"orders",Reports:"reports",Analytics:"analytics",Kiosks:"kiosks"};
   const scopedSuper=user?.role==="super_admin";
   if(scopedSuper) Object.assign(sections,{Promotions:"promos",Staff:"staff",Settings:"settings"});
-  return <AdminShell title={scopedSuper?"Super Admin / Client dashboard":"Client Admin"} pages={Object.keys(sections)} current={Object.keys(sections).find(k=>sections[k]===activeTab)!} onPage={p=>setActiveTab(sections[p])}>
-    {error && <div role="alert">{error} <button onClick={() => void loadAll()}>Retry</button></div>}
-    {scopedSuper && <a href={appPath("admin")}>Back to clients</a>}
+  const restaurant = settings?.restaurantName;
+  const title = scopedSuper ? "Super Admin" : user?.role === "manager" ? "Manager" : "Client Admin";
+  return <AdminShell title={restaurant ? title+" · "+restaurant : title} pages={Object.keys(sections)} current={Object.keys(sections).find(k=>sections[k]===activeTab)!} onPage={p=>{setActiveTab(sections[p]); history.replaceState(null,"",location.pathname+location.search+(p==="Products"?"#products":""));}}>
+    {error && <div role="alert">{error} <button onClick={() => refresh(n => n + 1)}>Retry</button></div>}
+    {scopedSuper && <a className="back-link" href={appPath("admin")}>Back to clients</a>}
     {["dashboard","orders"].includes(activeTab) && <div className="module-card analytics-filter-card"><div className="settings-grid analytics-filter-grid"><label className="setting-field">Kiosk<select value={kioskId} onChange={e=>setKioskId(e.target.value)}><option value="">All kiosks</option>{devices.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label></div></div>}
-    {activeTab==="kiosks" && <Devices/>}
+    {activeTab==="kiosks" && <>
+      {typeof settings?.restaurantId==="string" &&
+        <div className="row-head"><h2>Registered kiosks</h2>
+        <a className="secondary-button" target="_blank" rel="noopener" href={appPath("display?restaurantId="+encodeURIComponent(settings.restaurantId))}>Open token display</a></div>}
+      <Devices/>
+    </>}
       {activeTab === "dashboard" && summary && (
         <section className="space-y-4">
           <div className="metrics-grid dashboard-metrics">
@@ -286,43 +247,14 @@ export default function Admin() {
             </button>
           </div>
 
-          <div className="table-wrap"><table><thead><tr>{["Token","Order time","Items","Service","Payment","Total","Status"].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>
-            {orders.map(order=><tr key={order.id}><td>#{order.tokenNumber}</td><td>{new Date(order.createdAt).toLocaleString()}</td><td>{order.items.map(item=>item.quantity+" x "+item.name).join(", ")}</td><td>{order.orderType}</td><td>{order.paymentMethod}</td><td>{formatRupees(order.total)}</td><td>{scopedSuper?<select value={order.status} onChange={e=>updateStatus(order,e.target.value as OrderStatus)}>{statusOptions.map(status=><option key={status}>{status}</option>)}</select>:order.status}</td></tr>)}
+          <div className="table-wrap responsive-list"><table><thead><tr>{["Token","Order time","Items","Service","Payment","Total","Status"].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>
+            {orders.map(order=><tr key={order.id}><td data-label="Token">#{order.tokenNumber}</td><td data-label="Time">{new Date(order.createdAt).toLocaleString()}</td><td data-label="Items">{order.items.map(item=>item.quantity+" x "+item.name).join(", ")}</td><td data-label="Service">{order.orderType}</td><td data-label="Payment">{order.paymentMethod}</td><td data-label="Total">{formatRupees(order.total)}</td><td data-label="Status">{scopedSuper?<select value={order.status} onChange={e=>updateStatus(order,e.target.value as OrderStatus)}>{statusOptions.map(status=><option key={status}>{status}</option>)}</select>:order.status}</td></tr>)}
             {!orders.length && <tr><td colSpan={7}>No orders match the current filters.</td></tr>}
           </tbody></table></div>
         </section>
       )}
 
-      {activeTab === "menu" && (
-        <section className="grid gap-4 xl:grid-cols-[380px_1fr]">
-          <form className="module-card" onSubmit={createMenuItem}>
-            <h2 className="mb-3 text-2xl font-bold">{editing?"Edit product":"Add product"}</h2>
-            {notice && <p role="status">{notice}</p>}
-            <input className="mb-3 h-14 w-full rounded-md border border-slate-200 px-3" required minLength={2} placeholder="Name" value={menuForm.name} onChange={(event) => setMenuForm({ ...menuForm, name: event.target.value })} />
-            <textarea className="mb-3 min-h-24 w-full rounded-md border border-slate-200 p-3" required minLength={5} placeholder="Description" value={menuForm.description} onChange={(event) => setMenuForm({ ...menuForm, description: event.target.value })} />
-            <select className="mb-3 h-14 w-full rounded-md border border-slate-200 px-3" value={menuForm.categoryId} onChange={(event) => setMenuForm({ ...menuForm, categoryId: event.target.value })}>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </select>
-            <input className="mb-3 h-14 w-full rounded-md border border-slate-200 px-3" required type="number" min="0.01" step="0.01" placeholder="Price" value={menuForm.price} onChange={(event) => setMenuForm({ ...menuForm, price: event.target.value })} />
-            <input className="mb-3 h-14 w-full rounded-md border border-slate-200 px-3" required type="url" placeholder="Image URL" value={menuForm.imageUrl} onChange={(event) => setMenuForm({ ...menuForm, imageUrl: event.target.value })} />
-            <label className="mb-3 flex items-center gap-3 font-bold">
-              <input className="h-5 w-5" type="checkbox" checked={menuForm.isVeg} onChange={(event) => setMenuForm({ ...menuForm, isVeg: event.target.checked })} />
-              Veg item
-            </label>
-            <button className="flex w-full items-center justify-center gap-2 rounded-md bg-blue-600 px-4 font-bold text-white">
-              <Save size={20} />
-              Save Item
-            </button>
-          </form>
-
-          <div className="module-card"><div className="dashboard-card-header"><h2>Product catalog</h2></div><div className="table-wrap"><table><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Availability</th>{scopedSuper && <th>Actions</th>}</tr></thead>
-            <tbody>{menuItems.map(item=><tr key={item.id}><td><div className="flex items-center gap-3"><img width="48" height="48" className="h-12 w-12 rounded-md object-cover" src={item.imageUrl} alt=""/><strong>{item.name}</strong></div></td><td>{item.category?.name}</td><td>{formatRupees(item.price)}</td><td>{scopedSuper?<button className="ghost-button" onClick={()=>toggleAvailability(item)}>{item.isAvailable?"Available":"Unavailable"}</button>:item.isAvailable?"Available":"Unavailable"}</td>{scopedSuper && <td><button className="action-btn-edit" onClick={()=>{setEditing(item.id);setNotice("");setMenuForm({name:item.name,description:item.description,categoryId:String(item.categoryId),price:String(item.price),imageUrl:item.imageUrl,isVeg:item.isVeg});document.querySelector("form")?.scrollIntoView()}}>Edit</button></td>}</tr>)}</tbody></table></div></div>
-        </section>
-      )}
+      {activeTab === "menu" && token && <Products token={token} />}
 
       {activeTab === "promos" && (
         <section className="grid gap-4 xl:grid-cols-[380px_1fr]">

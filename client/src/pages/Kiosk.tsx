@@ -1,3 +1,4 @@
+import { photoUrl } from "../lib/api";
 import { appPath } from "../lib/appPath";
 import { fallbackCategories, fallbackItems } from "../data/fallbackMenu";
 import MenuSearch from "./MenuSearch";
@@ -12,8 +13,9 @@ import {checkout,recoverPayment,savedQr,clearQr,type UpiQr} from "../lib/checkou
 import type { CategoryDto } from "@food/shared";
 import { useIdleReset } from "../hooks/useIdleReset";
 
-const previewClient: string = import.meta.env.DEV ? (import.meta.env.VITE_PREVIEW_CLIENT_ID || "") : "";
-const hostedDemo = import.meta.env.MODE === "demo";
+const previewMenu = import.meta.env.MODE === "demo" ? new URLSearchParams(location.search).get("previewMenu") : "";
+const previewClient: string = previewMenu || (import.meta.env.DEV ? (import.meta.env.VITE_PREVIEW_CLIENT_ID || "") : "");
+const hostedDemo = import.meta.env.MODE === "demo" && !previewMenu;
 const preview = hostedDemo || Boolean(previewClient);
 
 type Receipt = Pick<OrderDto, "total" | "tokenNumber"> & {
@@ -122,7 +124,7 @@ function ItemDetailModal({
   onClose: () => void;
   onAdd: (line: CartLine) => void;
 }) {
-  const defaultVariant = item.variants[0];
+  const defaultVariant = item.variants.find(v=>v.priceDelta===0) || item.variants[0];
   const [variantId, setVariantId] = useState(defaultVariant?.id);
   const [addonIds, setAddonIds] = useState<number[]>(item.addons.filter((addon) => addon.isDefault).map((a) => a.id));
   const [removeIngredients, setRemoveIngredients] = useState<string[]>([]);
@@ -146,10 +148,10 @@ function ItemDetailModal({
             </div>
             <p className="text-lg text-steel">{item.description}</p>
             <p className="mt-2 text-sm font-bold text-steel">
-              Allergens: {item.allergens?.length ? item.allergens.join(", ") : "None"}
+              Allergens: {item.allergens?.length ? item.allergens.join(", ") : "Not specified"}
             </p>
 
-            <section className="mt-5">
+            {item.variants.length > 0 && <section className="mt-5">
               <h3 className="mb-2 text-xl font-bold">Size</h3>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {item.variants.map((candidate) => (
@@ -165,7 +167,7 @@ function ItemDetailModal({
                   </button>
                 ))}
               </div>
-            </section>
+            </section>}
 
             <section className="mt-5">
               <h3 className="mb-2 text-xl font-bold">Add-ons</h3>
@@ -369,7 +371,7 @@ function CartDrawer({
 
 export default function Kiosk() {
   const [qr,setQr]=useState<UpiQr|null>(()=>preview?null:savedQr());
-  const [step, setStep] = useState<Step>(qr?"payment":"welcome");
+  const [step, setStep] = useState<Step>(qr?"payment":previewMenu?"menu":"welcome");
   const [language, setLanguage] = useState("English");
   const t = (text: string) => getTranslation(language, text);
   const [orderType, setOrderType] = useState<OrderType>("dine_in");
@@ -431,7 +433,9 @@ export default function Kiosk() {
   const reset = useCallback(() => {
     if (!preview) clearQr();
     setQr(null);
-    setStep("welcome");
+    setStep(previewMenu ? "menu" : "welcome");
+    setActiveCategory("all");
+    setSelectedItem(null);
     setOrderType("dine_in");
     setCart([]);
     setSearch("");
@@ -464,8 +468,13 @@ export default function Kiosk() {
     if (hostedDemo) return;
     setMenuReady(false);
     if(!device.restaurantId || device.issue) return;
-    const load=()=>Promise.all([api.categories(device.restaurantId),api.items("?restaurantId="+device.restaurantId)]).then(([c,i])=>{
-      if(live){setCategories(c.categories);setItems(i.items);setMenuReady(true);}
+    const load=()=>Promise.all([api.categories(device.restaurantId),api.items("?restaurantId="+encodeURIComponent(device.restaurantId))]).then(([c,i])=>{
+      if(live){
+        setCategories(c.categories);
+        setActiveCategory(id=>c.categories.some(cat=>cat.id===id) ? id : "all");
+        setItems(i.items.map(item=>({...item,imageUrl:photoUrl(item.imageUrl)})));
+        setMenuReady(true);
+      }
     }).catch(()=>{if(live)setMenuReady(false)});
     void load();
     const timer=setInterval(load,15000);
@@ -618,6 +627,7 @@ export default function Kiosk() {
       )}
       {step === "menu" && (
         <section className="page-transition kiosk-menu flex h-dvh flex-col overflow-hidden">
+          {previewMenu && <div className="bg-ink text-white text-center font-bold py-2">Menu preview · Simulated checkout only</div>}
           <header className="shrink-0 border-b border-amber-200 bg-cream/95 px-4 py-4 backdrop-blur">
             <div className="mx-auto flex max-w-7xl flex-col gap-4">
               <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -630,6 +640,7 @@ export default function Kiosk() {
             </div>
           </header>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-label="Menu items">
+            {menuReady && !filteredItems.length && <p className="text-center text-xl p-8">{items.length?"No matching products":"No products on this menu yet"}</p>}
             <div className="kiosk-products mx-auto grid gap-4 p-4">{filteredItems.map(item=>
               <article key={item.id} className={`flex flex-col overflow-hidden rounded-lg border bg-white shadow-sm ${item.isAvailable?"border-amber-200":"border-slate-200 opacity-55 grayscale"}`}>
                 <img className="kiosk-product-photo w-full object-cover" src={item.imageUrl} alt={item.name}/>

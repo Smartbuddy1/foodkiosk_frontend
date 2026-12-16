@@ -1,3 +1,4 @@
+import "./portal.css";
 import { appPath } from "../lib/appPath";
 import { useState, useEffect, type ReactNode } from "react";
 import {
@@ -6,17 +7,18 @@ import {
   Monitor,
   ChartColumn,
   ClipboardList,
+  Receipt,
   Utensils,
   Menu,
   LogOut,
 } from "lucide-react";
-import { clearAuth,getStoredUser } from "../lib/api";
+import { clearAuth,getStoredUser, getStoredToken, request } from "../lib/api";
 const icons: Record<string, typeof Store> = {
   Dashboard: LayoutDashboard,
   Clients: Store,
   Kiosks: Monitor,
   Products: Utensils,
-  Orders: Utensils,
+  Orders: Receipt,
   Reports: ClipboardList,
   Analytics: ChartColumn,
 };
@@ -36,19 +38,22 @@ export default function AdminShell({
   const [open, setOpen] = useState(false);
   const [profile,setProfile]=useState(false);
   const account=getStoredUser();
+  const [changing, setChanging] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+  function signOut() {
+    clearAuth();
+    location.replace(appPath("admin"));
+  }
   useEffect(() => {
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = appPath("admin-theme.css");
-    document.head.append(link);
-    document.body.classList.add("admin-page", "admin-mode");
-    return () => {
-      link.remove();
-      document.body.classList.remove("admin-page", "admin-mode");
+    const close = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { setProfile(false); setOpen(false); }
     };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
   }, []);
   return (
-    <div className="app-shell admin-shell">
+    <div className="food-admin">
       <header className="topbar admin-topbar">
         <div className="brand"><div className="brand-logo-full-card">
           <img
@@ -65,15 +70,42 @@ export default function AdminShell({
           <button
             className="mobile-nav-toggle"
             aria-label="Menu"
-            onClick={() => setOpen(!open)}
+            aria-expanded={open} onClick={() => {setOpen(!open); setProfile(false)}}
           >
             <Menu />
           </button>
           <div className="profile-menu-container"><button className="profile-avatar-button" aria-expanded={profile} onClick={()=>setProfile(!profile)}><span className="avatar-circle">{account?.name.slice(0,2).toUpperCase()}</span><span className="profile-name">{account?.name}</span></button>
-            {profile && <div className="profile-dropdown-menu"><div className="profile-dropdown-header"><strong>{title}</strong><span>{account?.email}</span></div><button className="profile-dropdown-item danger" onClick={()=>{clearAuth();location.href=appPath("admin")}}><LogOut size={16}/> Logout</button></div>}
+            {profile && <div className="profile-dropdown-menu"><div className="profile-dropdown-header"><strong>{title}</strong><span>{account?.email}</span></div><button className="profile-dropdown-item" onClick={()=>{setProfile(false);setMessage("");setChanging(true);}}>Change password</button><button className="profile-dropdown-item danger" onClick={signOut}><LogOut size={16}/> Logout</button></div>}
           </div>
         </div>
       </header>
+      {changing && <dialog ref={el=>{if(el&&!el.open)el.showModal()}} aria-label="Change password" className="product-dialog" onCancel={()=>setChanging(false)}>
+        <form onSubmit={async e=>{
+          e.preventDefault();
+          const form = new FormData(e.currentTarget);
+          const currentPassword = form.get("current");
+          const newPassword = form.get("new");
+          if (newPassword !== form.get("confirm")) return setMessage("Passwords do not match.");
+          setSaving(true);setMessage("");
+          try {
+            await request("/auth/password",{method:"POST",token:getStoredToken()!,body:JSON.stringify({currentPassword,newPassword})});
+            signOut();
+          } catch(err) {setMessage((err as Error).message);}
+          finally {setSaving(false);}
+        }}>
+          <header><h2>Change password</h2></header>
+          <div className="editor-fields">
+            <p className="wide">Choose a unique password. You will need to sign in again on all devices.</p>
+            <label className="wide">Current password<input type="password" required name="current" autoComplete="current-password"/></label>
+            <label>New password<input type="password" required minLength={6} maxLength={72} name="new" autoComplete="new-password"/></label>
+            <label>Confirm new password<input type="password" required minLength={6} maxLength={72} name="confirm" autoComplete="new-password"/></label>
+          </div>
+          <footer>{message&&<p role="alert">{message}</p>}
+            <button type="button" className="secondary-button" disabled={saving} onClick={()=>setChanging(false)}>Cancel</button>
+            <button className="primary-button" disabled={saving}>{saving?"Saving…":"Save password"}</button>
+          </footer>
+        </form>
+      </dialog>}
       <main className="main admin-screen">
         <div className="admin-layout">
           {open && (
@@ -90,11 +122,11 @@ export default function AdminShell({
                 const Icon = icons[page] || Store;
                 return (
                   <button
-                    key={page}
+                    key={page} aria-current={current===page?"page":undefined}
                     className={current === page ? "active" : ""}
                     onClick={() => {
                       onPage(page);
-                      setOpen(false);
+                      setOpen(false); setProfile(false); window.scrollTo(0,0);
                     }}
                   >
                     <span className="admin-nav-icon">
@@ -105,9 +137,9 @@ export default function AdminShell({
                 );
               })}
             </div>
-            <div className="admin-nav-footer"><div className="sidebar-user-card"><button className="sidebar-logout-btn" onClick={()=>{clearAuth();location.href=appPath("admin")}}><LogOut size={16}/> Logout</button></div></div>
+            <div className="admin-nav-footer"><div className="sidebar-user-card"><button className="sidebar-logout-btn" onClick={signOut}><LogOut size={16}/> Logout</button></div></div>
           </nav>
-          <section className="admin-main"><div className="admin-header"><div><h1 className="page-title">{current==="Dashboard"?<>Welcome to <span style={{color:"#2563eb"}}>Dashboard</span></>:current}</h1>{current==="Dashboard" && <p className="page-subtitle">Hello Admin, here is your system overview.</p>}</div></div>{children}</section>
+          <section className="admin-main">{children}</section>
         </div>
       </main>
     </div>

@@ -7,6 +7,13 @@ TypeScript package used by this frontend version.
 
 ## Browser demo at /foodkiosk/
 
+Deploy the matching Food API with its photo and session migrations first.
+Open the client account's **Products** page to manage categories, upload
+photos, change prices and set availability. In the demo build, **Preview
+kiosk** opens that restaurant's published menu with simulated checkout.
+Opening the base demo URL still shows the sample menu. The paired kiosk
+build uses the restaurant assigned to the device and ignores preview links.
+
 Use the existing Food Kiosk checkout and Nginx route. This publishes the
 demo for every browser or kiosk that opens this URL. Admin and Super Admin
 both sign in at `/foodkiosk/admin` with real Food accounts. The server role
