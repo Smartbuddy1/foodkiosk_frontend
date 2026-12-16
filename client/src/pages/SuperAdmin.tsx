@@ -1,151 +1,511 @@
+import { useEffect, useState, useRef } from "react";
+import {
+  Activity,
+  Users,
+  Network,
+  PcCase,
+  CreditCard,
+  ArrowRight,
+} from "lucide-react";
 import { appPath } from "../lib/appPath";
-import SalesReports from "./SalesReports";
-import {FleetCharts} from "./FleetCharts";
-import { useEffect, useState } from "react";
-import {PortalMetric} from "./PortalMetric";
-import {Users,Monitor,Receipt,IndianRupee,Utensils,ArrowRight} from "lucide-react";
-import {formatRupees} from "../lib/format";
 import AdminShell from "./AdminShell";
-import Devices from "./Devices";
-import { API_URL,request, getStoredToken } from "../lib/api";
+import { FleetCharts } from "./FleetCharts";
+import { PortalMetric } from "./PortalMetric";
+import SalesReports from "./SalesReports";
+import Updates from "./Updates";
+import {
+  Actions,
+  Toolbar,
+  Status,
+  List,
+  FleetEditor,
+  type Editor,
+  type Client,
+  type Device,
+  code,
+  date,
+  api,
+} from "./FleetManagement";
 
-type Restaurant = {
-  id: string;
-  name: string;
-  isActive: boolean;
-  createdAt: string;
-  _count:{kiosks:number;menuItems:number};
-  users: Array<{ id: number; name: string; email: string }>;
+const pages = [
+  "Dashboard",
+  "Clients",
+  "Projects",
+  "Kiosks",
+  "Pricing",
+  "Report",
+  "Analytics",
+  "Alerts",
+  "Kiosk Updates",
+];
+const hash = (page: string) =>
+  "#" + (page === "Report" ? "revenue" : page.toLowerCase().replace(" ", "-"));
+const current = () =>
+  pages.find((p) => hash(p) === location.hash) || "Dashboard";
+type Summary = {
+  restaurants: Client[];
+  trend: { date: string; revenue: number }[];
+  revenue: number;
 };
-
 export default function SuperAdmin() {
-  const [page,setPage]=useState("Dashboard");
-  const [trend,setTrend]=useState<{date:string;revenue:number}[]>([]);
-  const [statuses,setStatuses]=useState<string[]>([]);
-  const [payments,setPayments]=useState({count:0,revenue:0});
-  const [error,setError]=useState("");
-  const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
-  const [creating,setCreating] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [showModal, setShowModal] = useState(false);
-  const [formData, setFormData] = useState({
-    restaurantName: "",
-    adminName: "",
-    adminEmail: "",
-    adminPassword: ""
-  });
-
-  const loadData = async () => {
-    setError("");
+  const [page, setPage] = useState(current);
+  const [data, setData] = useState<Summary>();
+  const [devices, setDevices] = useState<Device[]>([]);
+  const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [editor, setEditor] = useState<Editor>();
+  const last = useRef(0);
+  async function load() {
+    const n = ++last.current;
     try {
-      const token = getStoredToken();
-      if (!token) return;
-      const res = await fetch(API_URL + "/super-admin/restaurants", {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if(!res.ok) throw new Error("Unable to load clients");
-      const data = await res.json();
-      setTrend(data.trend || []);
-      const fleet=await request<{devices:{status:string}[]}>("/devices",{token});setStatuses(fleet.devices.map(d=>d.status));
-      setRestaurants(data.restaurants || []);setPayments({count:data.paidCount,revenue:data.revenue});
-    } catch (err) {
-      setError(String(err));
-    } finally {
-      setLoading(false);
+      const [summary, fleet] = await Promise.all([
+        api<Summary>("/super-admin/restaurants"),
+        api<{ devices: Device[] }>("/devices"),
+      ]);
+      if (n !== last.current) return;
+      if (summary.restaurants.some((c) => !Array.isArray(c.projects)))
+        throw new Error("Update the Food API to enable projects, then retry.");
+      setData(summary);
+      setDevices(fleet.devices);
+      setError("");
+    } catch (e) {
+      if (n === last.current) setError((e as Error).message);
     }
-  };
-
+  }
   useEffect(() => {
-    loadData();
+    const change = () => {
+      setSearch("");
+      setEditor(undefined);
+      setPage(current());
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener("hashchange", change);
+    load();
+    const timer = setInterval(() => {
+      if (!document.hidden) load();
+    }, 30000);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("hashchange", change);
+    };
   }, []);
-
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if(creating) return;
-    setCreating(true);setError("");
+  async function remove(path: string, name: string) {
+    if (!confirm("Delete " + name + "? This cannot be undone.")) return;
     try {
-      const token = getStoredToken();
-      const res = await fetch(API_URL + "/super-admin/restaurants", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          restaurant: { name: formData.restaurantName, isActive: true },
-          admin: { name: formData.adminName, email: formData.adminEmail, password: formData.adminPassword }
-        })
-      });
-      if (res.ok) {
-        setShowModal(false);
-        setFormData({ restaurantName: "", adminName: "", adminEmail: "", adminPassword: "" });
-        loadData();
-      } else {
-        setError((await res.json()).message || "Unable to create client");
-      }
-    } catch (err) {
-      setError(String(err));
-    } finally {setCreating(false);}
-  };
-
-  const toggleStatus = async (id: string, currentStatus: boolean) => {
-    if(!confirm(currentStatus?"Suspend this client and disable its kiosks?":"Reactivate this client?")) return;
-    try {
-      const token = getStoredToken();
-      const res=await fetch(API_URL + "/super-admin/restaurants/" + id, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({ isActive: !currentStatus })
-      });
-      if(!res.ok) throw new Error("Update failed");
-      loadData();
-    } catch (err) {
-      setError(String(err));
+      await api(path, "DELETE");
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+      window.scrollTo(0, 0);
     }
+  }
+  const clients = data?.restaurants || [];
+  const projects = clients.flatMap((client) =>
+    client.projects.map((p) => ({ ...p, client })),
+  );
+  const projectOwners = new Set(projects.map((p) => p.restaurantId)).size;
+  const alerts = devices.filter(
+    (k) => k.status === "Offline" || k.updateStatus === "Update failed",
+  );
+  const lookup = { search, update: setSearch };
+  const matches = (...fields: unknown[]) =>
+    fields.join(" ").toLowerCase().includes(search.trim().toLowerCase());
+  const go = (p: string) => {
+    location.hash = hash(p);
   };
-
+  const empty = search ? "No matching results." : "";
+  const service = (k: Device) => (
+    <button
+      className="primary-button service"
+      onClick={() => setEditor({ kind: "Service", record: k })}
+    >
+      Service
+    </button>
+  );
   return (
-    <AdminShell title="Super Admin" current={page} pages={["Dashboard","Clients","Kiosks","Reports","Analytics"]} onPage={setPage}>{error && <div className="empty-note" role="alert">{error}</div>}
-      {page==="Reports"||page==="Analytics"?<SalesReports clients={restaurants} analytics={page==="Analytics"}/>:page==="Kiosks"?<Devices clients={restaurants}/>:<div>
-        {page==="Dashboard" && <>
-          <div className="metrics-grid dashboard-metrics">
-            <PortalMetric label="Total Clients" value={restaurants.length} detail={restaurants.filter(r=>r.isActive).length+" active"} icon={Users} color="#2563eb"/>
-            <PortalMetric label="Products" value={restaurants.reduce((n,r)=>n+r._count.menuItems,0)} detail="Across clients" icon={Utensils} color="#ea580c"/>
-            <PortalMetric label="Total Kiosks" value={restaurants.reduce((n,r)=>n+r._count.kiosks,0)} detail="Registered" icon={Monitor} color="#7c3aed"/>
-            <PortalMetric label="Total Payments" value={payments.count} detail="Successful" icon={Receipt} color="#059669"/>
-            <PortalMetric label="Paid Revenue" value={formatRupees(payments.revenue)} detail="Captured payments" icon={IndianRupee} color="#047857"/>
-          </div>
-          <section className="quick-actions-section"><h2 className="quick-actions-title">Quick Actions</h2><div className="quick-actions-grid">
-            <button className="quick-action-card" onClick={()=>{setError("");setShowModal(true)}}><span className="quick-action-icon-box tone-emerald"><Users/></span><div className="quick-action-info"><h3>Add Client</h3><p>Register a client and admin account</p></div><ArrowRight/></button>
-            <button className="quick-action-card" onClick={()=>setPage("Kiosks")}><span className="quick-action-icon-box tone-amber"><Monitor/></span><div className="quick-action-info"><h3>Assign Kiosk</h3><p>Link a machine to a client</p></div><ArrowRight/></button>
-          </div></section><FleetCharts trend={trend} statuses={statuses}/></>}
-        <section className="module-card"><div className="dashboard-card-header"><h2>Registered clients</h2>{page==="Clients" && <button className="primary-button" onClick={()=>{setError("");setShowModal(true)}}>Add Client</button>}</div>
-        <div className="table-wrap responsive-list"><table><thead><tr>{["Client","Admin","Products","Kiosks","Status","Actions"].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>
-          {restaurants.map(r=><tr key={r.id}><td data-label="Client">{r.name}</td><td data-label="Admin">{r.users[0]?.email}</td><td data-label="Products">{r._count.menuItems}</td><td data-label="Kiosks">{r._count.kiosks}</td><td data-label="Status"><button className={"badge "+(r.isActive?"good":"bad")} onClick={()=>toggleStatus(r.id,r.isActive)}>{r.isActive?"Active":"Suspended"}</button></td><td data-label="Actions"><a className="ghost-button" href={appPath("admin?client=" + encodeURIComponent(r.id))}>Open dashboard</a></td></tr>)}
-          {!restaurants.length && <tr><td colSpan={6}>{loading?"Loading clients":"No clients registered."}</td></tr>}
-        </tbody></table></div></section>
-        {showModal && (
-          <div className="editor-modal-shell editor-modal-kioskAdmins" role="dialog" aria-modal="true" aria-labelledby="new-client-title">
-            <button className="editor-modal-backdrop" aria-label="Close editor" onClick={()=>setShowModal(false)}/>
-            <div className="editor-modal-content editor-modal-content-kioskAdmins">
-              <form className="module-card editor-panel modal-popup-card" onSubmit={handleCreate}>
-                <div className="editor-head"><div><h2 id="new-client-title">Create New Client Account</h2><p className="helper-text">Register a restaurant and its client admin.</p></div></div>
-                {error && <p role="alert" className="empty-note">{error}</p>}
-                <div className="settings-grid">
-                  <label className="setting-field">Restaurant name<input autoFocus required minLength={2} value={formData.restaurantName} onChange={e=>setFormData({...formData,restaurantName:e.target.value})}/></label>
-                  <label className="setting-field">Admin name<input required minLength={2} value={formData.adminName} onChange={e=>setFormData({...formData,adminName:e.target.value})}/></label>
-                  <label className="setting-field">Admin email<input type="email" required value={formData.adminEmail} onChange={e=>setFormData({...formData,adminEmail:e.target.value})}/></label>
-                  <label className="setting-field">Admin password<input type="password" autoComplete="new-password" required minLength={6} maxLength={72} value={formData.adminPassword} onChange={e=>setFormData({...formData,adminPassword:e.target.value})}/></label>
+    <AdminShell
+      title="Super Admin"
+      current={page}
+      pages={pages}
+      alerts={alerts.length}
+      onPage={go}
+    >
+      {error && (
+        <div role="alert">
+          {error} <button onClick={load}>Retry</button>
+        </div>
+      )}
+      {!data && !error && <p>Loading dashboard…</p>}
+      {data && (
+        <>
+          {page === "Dashboard" && (
+            <>
+              <div className="welcome-title">
+                <h1>
+                  Welcome to <span>Dashboard</span>
+                </h1>
+                <p>Hello Admin, here is your system overview.</p>
+              </div>
+              <section className="metrics-grid">
+                <PortalMetric
+                  label="Total Clients"
+                  value={clients.length}
+                  detail={clients.length + " registered"}
+                  icon={Activity}
+                  color="#2563eb"
+                />
+                <PortalMetric
+                  label="Total Projects"
+                  value={projects.length}
+                  detail={
+                    projectOwners +
+                    (projectOwners === 1 ? " client" : " clients")
+                  }
+                  icon={Network}
+                  color="#ef7000"
+                />
+                <PortalMetric
+                  label="Total Kiosks"
+                  value={devices.length}
+                  detail={
+                    devices.filter((k) => k.status === "Online").length +
+                    " online"
+                  }
+                  icon={PcCase}
+                  color="#7c3aed"
+                />
+                <PortalMetric
+                  label="Net Revenue"
+                  value={
+                    "Rs. " +
+                    data.revenue.toLocaleString("en-IN", {
+                      maximumFractionDigits: 2,
+                    })
+                  }
+                  detail="Total revenue"
+                  icon={CreditCard}
+                  color="#047857"
+                />
+              </section>
+              <section>
+                <h2 className="quick-actions-title">Quick Actions</h2>
+                <div className="quick-actions-grid">
+                  {(
+                    [
+                      [
+                        "Client",
+                        "Add Client",
+                        "Register a new client profile",
+                        Users,
+                      ],
+                      [
+                        "Project",
+                        "New Project",
+                        "Create a project and assign sites",
+                        Network,
+                      ],
+                      [
+                        "Kiosk",
+                        "Assign Kiosk",
+                        "Link machines to active clients",
+                        PcCase,
+                      ],
+                    ] as const
+                  ).map(([kind, title, hint, Icon]) => (
+                    <button
+                      key={kind}
+                      className="quick-action-card"
+                      onClick={() => setEditor({ kind })}
+                    >
+                      <span className="quick-action-icon-box">
+                        <Icon size={26} />
+                      </span>
+                      <div>
+                        <h3>{title}</h3>
+                        <p>{hint}</p>
+                      </div>
+                      <ArrowRight size={22} />
+                    </button>
+                  ))}
                 </div>
-                <div className="flow-actions"><button className="ghost-button" type="button" onClick={()=>setShowModal(false)}>Cancel</button><button disabled={creating} className="primary-button">{creating?"Creating…":"Create client"}</button></div>
-              </form>
-            </div>
-          </div>
-        )}
-      </div>
-    }</AdminShell>
+              </section>
+              <FleetCharts
+                trend={data.trend}
+                statuses={devices.map((k) => k.status)}
+              />
+            </>
+          )}
+          {page === "Clients" && (
+            <>
+              <Toolbar
+                title="Client Management"
+                hint="Create client logins first. Allocate each client from the Project form."
+                {...lookup}
+                action="Add Client"
+                create={() => setEditor({ kind: "Client" })}
+              />
+              <List
+                columns={[
+                  "Name",
+                  "Email",
+                  "Status",
+                  "Kiosk heading",
+                  "Kiosk description",
+                  "Projects",
+                  "Actions",
+                ]}
+                empty={empty || "No clients registered."}
+                rows={clients
+                  .filter((c) =>
+                    matches(
+                      c.name,
+                      c.users[0]?.email,
+                      c.kioskHeading,
+                      c.kioskDescription,
+                      ...c.projects.map((p) => p.name),
+                    ),
+                  )
+                  .map((c) => ({
+                    id: c.id,
+                    cells: [
+                      <a
+                        title="Open dashboard"
+                        href={appPath("admin?client=" + c.id)}
+                      >
+                        {c.name}
+                      </a>,
+                      c.users[0]?.email,
+                      <Status text={c.isActive ? "Active" : "Suspended"} />,
+                      c.kioskHeading,
+                      c.kioskDescription,
+                      c.projects.map((p) => p.name).join(", "),
+                      <Actions
+                        name={c.name}
+                        edit={() => setEditor({ kind: "Client", record: c })}
+                        remove={() =>
+                          remove("/super-admin/restaurants/" + c.id, c.name)
+                        }
+                      />,
+                    ],
+                  }))}
+              />
+            </>
+          )}
+          {page === "Projects" && (
+            <>
+              <Toolbar
+                title="Project Management"
+                hint="Create projects, allocate each project to a client, then add kiosks under it."
+                {...lookup}
+                action="New Project"
+                create={() => setEditor({ kind: "Project" })}
+              />
+              <section className="project-cards">
+                {projects
+                  .filter((p) => matches(p.name, p.description, p.client.name))
+                  .map((p) => (
+                    <article key={p.id}>
+                      <div>
+                        <h3>{p.name}</h3>
+                        <p>{p.description || "No description."}</p>
+                      </div>
+                      <div className="actions">
+                        <span
+                          className={"badge " + (p.isActive ? "good" : "bad")}
+                        >
+                          {p.isActive ? "ACTIVE" : "INACTIVE"}
+                        </span>
+                        <button
+                          className="secondary-button"
+                          onClick={() =>
+                            setEditor({ kind: "Project", record: p })
+                          }
+                        >
+                          Edit
+                        </button>
+                        <button
+                          className="secondary-button danger"
+                          onClick={() =>
+                            remove("/super-admin/projects/" + p.id, p.name)
+                          }
+                        >
+                          Delete
+                        </button>
+                      </div>
+                      <div className="details">
+                        <div>
+                          <small>Client</small>
+                          {p.client.name}
+                        </div>
+                        <div>
+                          <small>Created</small>
+                          {date(p.createdAt)}
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                {!projects.some((p) =>
+                  matches(p.name, p.description, p.client.name),
+                ) && (
+                  <p>{empty || "No projects yet. Create a client first."}</p>
+                )}
+              </section>
+            </>
+          )}
+          {page === "Kiosks" && (
+            <>
+              <Toolbar
+                title="Kiosk Management"
+                hint="Create kiosks under a project. Kiosk creation is available only to super admins."
+                {...lookup}
+                action="Assign Kiosk"
+                create={() => setEditor({ kind: "Kiosk" })}
+              />
+              <List
+                columns={[
+                  "Client",
+                  "Kiosk ID",
+                  "Name",
+                  "Branch",
+                  "Status",
+                  "Actions",
+                ]}
+                empty={empty || "No kiosks registered."}
+                rows={devices
+                  .filter((k) =>
+                    matches(
+                      k.name,
+                      k.restaurant.name,
+                      k.project?.name,
+                      k.branch,
+                      k.status,
+                      code(k),
+                    ),
+                  )
+                  .map((k) => ({
+                    id: k.id,
+                    cells: [
+                      k.restaurant.name,
+                      code(k),
+                      <span title={k.project?.name}>{k.name}</span>,
+                      k.branch || "Unassigned Branch",
+                      <Status text={k.status} />,
+                      <Actions
+                        name={k.name}
+                        edit={() => setEditor({ kind: "Kiosk", record: k })}
+                        remove={() => remove("/devices/" + k.id, k.name)}
+                      >
+                        {service(k)}
+                      </Actions>,
+                    ],
+                  }))}
+              />
+            </>
+          )}
+          {page === "Pricing" && (
+            <>
+              <Toolbar
+                title="Pricing"
+                hint="Choose a client to edit product prices, photos, variants and add-ons across its kiosks."
+                {...lookup}
+              />
+              <List
+                columns={["Client", "Products", "Status", "Actions"]}
+                empty={empty || "No clients registered."}
+                rows={clients
+                  .filter((c) => matches(c.name))
+                  .map((c) => ({
+                    id: c.id,
+                    cells: [
+                      c.name,
+                      String(c._count.menuItems),
+                      <Status text={c.isActive ? "Active" : "Suspended"} />,
+                      c.isActive ? (
+                        <a
+                          className="primary-button"
+                          href={appPath("admin?client=" + c.id + "#products")}
+                        >
+                          Manage products
+                        </a>
+                      ) : (
+                        "Suspended"
+                      ),
+                    ],
+                  }))}
+              />
+            </>
+          )}
+          {page === "Alerts" && (
+            <>
+              <Toolbar
+                title="Alerts"
+                hint="Offline kiosks, printer issues and failed update checks."
+                {...lookup}
+              >
+                <button className="primary-button" onClick={load}>
+                  Refresh
+                </button>
+              </Toolbar>
+              <List
+                columns={[
+                  "Client",
+                  "Kiosk ID",
+                  "Name",
+                  "Issue",
+                  "Last seen (IST)",
+                  "Actions",
+                ]}
+                empty={empty || "No active alerts."}
+                rows={alerts
+                  .filter((k) =>
+                    matches(k.name, code(k), k.issue, k.restaurant.name),
+                  )
+                  .map((k) => ({
+                    id: k.id,
+                    cells: [
+                      k.restaurant.name,
+                      code(k),
+                      k.name,
+                      k.issue ||
+                        (k.updateStatus === "Update failed"
+                          ? k.updateStatus
+                          : k.status),
+                      date(k.lastSeen),
+                      service(k),
+                    ],
+                  }))}
+              />
+            </>
+          )}
+          {page === "Kiosk Updates" && (
+            <Updates devices={devices} reload={load} />
+          )}
+          {(page === "Report" || page === "Analytics") && (
+            <SalesReports
+              key={page}
+              clients={clients}
+              analytics={page === "Analytics"}
+            />
+          )}
+          {editor && (
+            <FleetEditor
+              editor={
+                editor.kind === "Service"
+                  ? {
+                      kind: "Service",
+                      record:
+                        devices.find((k) => k.id === editor.record?.id) ||
+                        editor.record,
+                    }
+                  : editor
+              }
+              clients={clients}
+              close={() => setEditor(undefined)}
+              reload={load}
+            />
+          )}
+        </>
+      )}
+    </AdminShell>
   );
 }

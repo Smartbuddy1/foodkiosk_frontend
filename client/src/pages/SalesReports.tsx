@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
@@ -14,12 +16,14 @@ import {
   ShoppingBag,
   Percent,
   Download,
-  Printer,
+  Filter,
+  CreditCard,
 } from "lucide-react";
 import { request, getStoredToken } from "../lib/api";
 import { formatRupees } from "../lib/format";
 import { PortalMetric } from "./PortalMetric";
 import "./sales.css";
+import { Toolbar, api, code, type Device } from "./FleetManagement";
 
 type Named = { id: string; name: string };
 type Row = Record<string, string | number | null>;
@@ -43,9 +47,9 @@ type Data = {
   top: Point[];
 };
 const labels = {
-  transactions: "Paid transactions",
-  dishes: "Dish sales",
-  payments: "Payment log",
+  transactions: "Revenue Report",
+  dishes: "Dish Report",
+  payments: "Payment Log",
 };
 const money = ["Gross", "Total", "Tax", "Subtotal", "Discount", "Packaging"];
 function cell(key: string, value: Row[string]) {
@@ -146,6 +150,95 @@ function day(ago = 0) {
 }
 const fyLabel = (y: number) => "FY " + y + "–" + (y + 1);
 
+function series(data: Point[], from: string, to: string) {
+  const start = Date.parse(from),
+    end = Date.parse(to);
+  const monthly = end - start >= 62 * 86400000;
+  const values = new Map(data.map((p) => [p.name, p.value]));
+  const points = new Map<string, Point>();
+  for (let t = start; t <= end; t += 86400000) {
+    const d = new Date(t),
+      key = d.toISOString().slice(0, monthly ? 7 : 10);
+    if (!points.has(key))
+      points.set(key, {
+        name: d.toLocaleDateString("en-IN", {
+          month: "short",
+          day: monthly ? undefined : "numeric",
+          timeZone: "UTC",
+        }),
+        value: values.get(key) || 0,
+      });
+  }
+  return [...points.values()];
+}
+function RevenueCharts({
+  points,
+  total,
+  annual,
+}: {
+  points: Point[];
+  total: number;
+  annual: boolean;
+}) {
+  const axes = (
+    <>
+      <CartesianGrid vertical={false} strokeDasharray="4 4" stroke="#dbe5f2" />
+      <XAxis dataKey="name" stroke="#8291a7" />
+      <YAxis width={70} stroke="#8291a7" tickFormatter={(v) => "₹" + v} />
+      <Tooltip formatter={(v) => formatRupees(Number(v))} />
+    </>
+  );
+  return (
+    <>
+      <section className="module-card revenue-chart">
+        <h2>{annual ? "Yearly " : ""}Transaction Revenue (₹)</h2>
+        <div className="chart-total">
+          Total Amount <b>{formatRupees(total)}</b>
+        </div>
+        <div style={{ height: 290 }}>
+          <ResponsiveContainer>
+            <BarChart data={points}>
+              {axes}
+              <Bar
+                dataKey="value"
+                name="Revenue"
+                maxBarSize={32}
+                radius={[6, 6, 0, 0]}
+                fill="#10b981"
+              />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+        <p>Paid amount (Rs.)</p>
+      </section>
+      <section className="module-card revenue-chart">
+        <h2>Food Kiosk Performance &amp; Revenue Trend</h2>
+        <div style={{ height: 370 }}>
+          <ResponsiveContainer>
+            <AreaChart data={points} margin={{ right: 24, top: 18 }}>
+              <defs>
+                <linearGradient id="revenue" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#10b981" stopOpacity=".35" />
+                  <stop offset="100%" stopColor="#10b981" stopOpacity=".01" />
+                </linearGradient>
+              </defs>
+              {axes}
+              <Area
+                type="monotone"
+                name="Revenue"
+                dataKey="value"
+                fill="url(#revenue)"
+                stroke="#059669"
+                strokeWidth={4}
+                dot={{ r: 6, strokeWidth: 4, fill: "white" }}
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      </section>
+    </>
+  );
+}
 export default function SalesReports({
   clients,
   analytics,
@@ -155,18 +248,27 @@ export default function SalesReports({
 }) {
   const today = day();
   const fy = Number(today.slice(0, 4)) - (today.slice(5, 7) < "04" ? 1 : 0);
-  const [range, setRange] = useState("30");
-  const [from, setFrom] = useState(day(29)),
-    [to, setTo] = useState(today);
-  const [client, setClient] = useState(""),
-    [kiosk, setKiosk] = useState(""),
-    [method, setMethod] = useState("");
+  const [draft, setDraft] = useState({
+    from: fy + "-04-01",
+    to: fy + 1 + "-03-31",
+    range: String(fy),
+    client: "",
+    kiosk: "",
+    method: "",
+    q: "",
+  });
+  const [filter, setFilter] = useState(draft);
+  const { from, to, client, kiosk, method, q } = filter;
   const [tab, setTab] = useState<keyof typeof labels>("transactions");
-  const [q, setQ] = useState(""),
-    [page, setPage] = useState(1),
+  const [page, setPage] = useState(1),
     [refresh, setRefresh] = useState(0);
-  const [result, setResult] = useState<{ url: string; data: Data }>(),
-    [kiosks, setKiosks] = useState<Data["kiosks"]>([]);
+  const [result, setResult] = useState<{ url: string; data: Data }>();
+  const [kiosks, setKiosks] = useState<Device[]>([]);
+  useEffect(() => {
+    api<{ devices: Device[] }>("/devices")
+      .then((r) => setKiosks(r.devices))
+      .catch((e) => setError(e.message));
+  }, [refresh]);
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const token = getStoredToken() || "";
@@ -194,7 +296,6 @@ export default function SalesReports({
         .then((d) => {
           if (!abort.signal.aborted) {
             setResult({ url, data: d });
-            setKiosks(d.kiosks);
           }
         })
         .catch((e) => {
@@ -206,18 +307,6 @@ export default function SalesReports({
       clearTimeout(timer);
     };
   }, [url, token, refresh]);
-  function period(s: string) {
-    setRange(s);
-    setPage(1);
-    if (s === "custom") return;
-    if (Number(s) > 1000) {
-      setFrom(s + "-04-01");
-      setTo(Number(s) + 1 + "-03-31");
-    } else {
-      setFrom(day(Number(s) - 1));
-      setTo(today);
-    }
-  }
   async function download(print: boolean) {
     setBusy(true);
     setError("");
@@ -234,33 +323,114 @@ export default function SalesReports({
       setBusy(false);
     }
   }
+  const pending = (Object.keys(filter) as (keyof typeof filter)[]).some(
+    (k) => filter[k] !== draft[k],
+  );
   const data = result?.url === url ? result.data : undefined;
   const s = data?.summary;
+  const custom = draft.range === "custom";
+  const fields =
+    tab === "transactions"
+      ? [
+          "Date",
+          "Client",
+          "Kiosk",
+          "Service",
+          "Amount",
+          "Status",
+          "Gateway Ref",
+        ]
+      : Object.keys(data?.rows[0] || {});
+  function display(row: Row, k: string) {
+    if (tab !== "transactions") return cell(k, row[k]);
+    switch (k) {
+      case "Date":
+        return new Date(
+          String(row.IST).replace(" ", "T") + "+05:30",
+        ).toLocaleString("en-IN", {
+          timeZone: "Asia/Kolkata",
+          dateStyle: "short",
+          timeStyle: "short",
+        });
+      case "Kiosk":
+        return row.Machine
+          ? "KIOSK-" + String(row.Machine).padStart(2, "0")
+          : row.Kiosk;
+      case "Service":
+        return row.Items || "Food order";
+      case "Amount":
+        return formatRupees(Number(row.Total));
+      case "Status":
+        return row.State === "PAID" ? "Success" : row.State;
+      case "Gateway Ref":
+        return row.Payment || row.GatewayReference || "—";
+      default:
+        return row[k];
+    }
+  }
   return (
     <div className="food-sales">
-      <section className="module-card">
-        <div className="dashboard-card-header">
-          <h2>Filters</h2>
+      <Toolbar
+        title={analytics ? "Graphical Analytics" : "Report"}
+        hint={
+          analytics
+            ? "Track collections and dish sales by client and kiosk."
+            : "Transaction logs, filters, and payment reconciliation " +
+              (clients ? "across every client." : "across your kiosks.")
+        }
+      >
+        {!analytics && (
           <button
-            className="secondary-button"
-            onClick={() => setRefresh((x) => x + 1)}
+            className="primary-button"
+            disabled={pending || busy || !data?.count}
+            onClick={() => download(true)}
           >
-            Refresh
+            <Download size={18} />
+            {tab === "transactions"
+              ? "Revenue"
+              : tab === "payments"
+                ? "Payment"
+                : "Dish"}{" "}
+            PDF
           </button>
-        </div>
-        <div className="food-filters" onChange={() => setPage(1)}>
+        )}
+      </Toolbar>
+      <div className="report-tabs">
+        {Object.entries(labels)
+          .filter(([key]) => !analytics || key !== "payments")
+          .map(([key, label]) => (
+            <button
+              key={key}
+              aria-pressed={tab === key}
+              onClick={() => {
+                setPage(1);
+                setTab(key as keyof typeof labels);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+      </div>
+      <form
+        className={"module-card report-form" + (analytics ? " graphical" : "")}
+        onSubmit={(e) => {
+          e.preventDefault();
+          setFilter(draft);
+          setPage(1);
+          setRefresh((n) => n + 1);
+        }}
+      >
+        <div className="report-selects">
           {clients && (
             <label>
-              Client
+              Client Name
               <select
-                value={client}
-                onChange={(e) => {
-                  setClient(e.target.value);
-                  setKiosk("");
-                  setKiosks([]);
-                }}
+                value={draft.client}
+                onChange={(e) =>
+                  setDraft({ ...draft, client: e.target.value, kiosk: "" })
+                }
               >
-                <option value="">All clients</option>
+                <option value="">All Clients</option>
                 {clients.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -270,81 +440,259 @@ export default function SalesReports({
             </label>
           )}
           <label>
-            Kiosk
-            <select value={kiosk} onChange={(e) => setKiosk(e.target.value)}>
-              <option value="">All kiosks</option>
-              {kiosks.map((k) => (
-                <option key={k.id} value={k.id}>
-                  {clients && !client ? k.restaurant.name + " / " : ""}
-                  {k.name}
-                </option>
-              ))}
+            Kiosk ID
+            <select
+              value={draft.kiosk}
+              onChange={(e) => setDraft({ ...draft, kiosk: e.target.value })}
+            >
+              <option value="">All Kiosks</option>
+              {kiosks
+                .filter((k) => !draft.client || k.restaurantId === draft.client)
+                .map((k) => (
+                  <option key={k.id} value={k.id}>
+                    {code(k)} · {k.name}
+                  </option>
+                ))}
             </select>
-          </label>
-          <label>
-            Period
-            <select value={range} onChange={(e) => period(e.target.value)}>
-              <option value="1">Today</option>
-              <option value="7">Last 7 days</option>
-              <option value="30">Last 30 days</option>
-              {[fy, fy - 1, fy - 2].map((y) => (
-                <option value={y} key={y}>
-                  {fyLabel(y)}
-                </option>
-              ))}
-              <option value="custom">Custom dates</option>
-            </select>
-          </label>
-          <label>
-            From (IST)
-            <input
-              type="date"
-              value={from}
-              onChange={(e) => {
-                setFrom(e.target.value);
-                period("custom");
-              }}
-            />
-          </label>
-          <label>
-            Through (IST)
-            <input
-              type="date"
-              value={to}
-              onChange={(e) => {
-                setTo(e.target.value);
-                period("custom");
-              }}
-            />
-          </label>
-          <label>
-            Payment
-            <select value={method} onChange={(e) => setMethod(e.target.value)}>
-              <option value="">All methods</option>
-              <option>UPI</option>
-              <option>CARD</option>
-            </select>
-          </label>
-          <label>
-            Search orders
-            <input
-              type="search"
-              placeholder="Dish, token or payment ID"
-              maxLength={100}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
           </label>
         </div>
-      </section>
-      {error && (
-        <p className="empty-note" role="alert">
-          {error}
-        </p>
-      )}
+        <fieldset>
+          {analytics && <legend>Filter Type</legend>}
+          <label>
+            <input
+              name="type"
+              type="radio"
+              checked={!custom}
+              onChange={() =>
+                setDraft({
+                  ...draft,
+                  range: String(fy),
+                  from: fy + "-04-01",
+                  to: fy + 1 + "-03-31",
+                })
+              }
+            />{" "}
+            Financial Year
+          </label>
+          <label>
+            <input
+              name="type"
+              type="radio"
+              checked={custom}
+              onChange={() =>
+                setDraft({
+                  ...draft,
+                  range: "custom",
+                  from: day(29),
+                  to: today,
+                })
+              }
+            />{" "}
+            Date Range
+          </label>
+        </fieldset>
+        <div className="report-period">
+          {!custom ? (
+            <label>
+              Financial Year
+              <select
+                value={draft.range}
+                onChange={(e) => {
+                  const y = Number(e.target.value);
+                  setDraft({
+                    ...draft,
+                    range: String(y),
+                    from: y + "-04-01",
+                    to: y + 1 + "-03-31",
+                  });
+                }}
+              >
+                {[fy, fy - 1, fy - 2, fy - 3, fy - 4].map((y) => (
+                  <option key={y} value={y}>
+                    {y === fy ? "Current FY (Apr-Mar)" : fyLabel(y)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <>
+              <label>
+                From (IST)
+                <input
+                  required
+                  type="date"
+                  value={draft.from}
+                  onChange={(e) => setDraft({ ...draft, from: e.target.value })}
+                />
+              </label>
+              <label>
+                Through (IST)
+                <input
+                  required
+                  type="date"
+                  min={draft.from}
+                  value={draft.to}
+                  onChange={(e) => setDraft({ ...draft, to: e.target.value })}
+                />
+              </label>
+            </>
+          )}
+          <button className="primary-button">
+            <Filter size={19} />
+            Apply Filter
+          </button>
+        </div>
+        <details>
+          <summary>
+            Payment and order filters
+            {(draft.method || draft.q) &&
+              " · " + [draft.method, draft.q].filter(Boolean).join(" · ")}
+          </summary>
+          <div className="report-period">
+            <label>
+              Payment
+              <select
+                value={draft.method}
+                onChange={(e) => setDraft({ ...draft, method: e.target.value })}
+              >
+                <option value="">All methods</option>
+                <option>UPI</option>
+                <option>CARD</option>
+              </select>
+            </label>
+            <label>
+              Search orders
+              <input
+                type="search"
+                placeholder="Dish, token or payment ID"
+                value={draft.q}
+                maxLength={100}
+                onChange={(e) => setDraft({ ...draft, q: e.target.value })}
+              />
+            </label>
+            {[1, 7, 30].map((n) => (
+              <button
+                key={n}
+                type="button"
+                className="secondary-button"
+                onClick={() =>
+                  setDraft({
+                    ...draft,
+                    from: day(n - 1),
+                    to: today,
+                    range: "custom",
+                  })
+                }
+              >
+                {n === 1 ? "Today" : "Last " + n + " days"}
+              </button>
+            ))}
+          </div>
+        </details>
+        {pending && (
+          <p>Click Apply Filter to update the results and enable exports.</p>
+        )}
+      </form>
+      {error && <p role="alert">{error}</p>}
       {!data && !error && <p role="status">Loading sales…</p>}
       {data && s && (
         <>
+          {analytics ? (
+            tab === "transactions" ? (
+              <>
+                <RevenueCharts
+                  points={series(data.trend, from, to)}
+                  total={s.revenue}
+                  annual={filter.range !== "custom"}
+                />
+                <div className="food-charts">
+                  {chart("Payment breakdown", data.methods, "#059669")}
+                  {chart("Top kiosks by collections", data.fleet, "#0891b2")}
+                </div>
+              </>
+            ) : (
+              <>
+                {chart("Top dishes by quantity", data.top, "#7c3aed", true)}
+                {chart(
+                  "Top categories by gross sales",
+                  data.categories,
+                  "#ea580c",
+                )}
+              </>
+            )
+          ) : (
+            <section className="module-card transactions">
+              <div className="dashboard-card-header">
+                <h2>
+                  <CreditCard size={22} />
+                  {tab === "transactions" ? "Transaction Logs" : labels[tab]}
+                </h2>
+                <strong>{data.count} records</strong>
+              </div>
+              {tab === "dishes" && (
+                <p>Gross dish sales before discounts, tax and packaging.</p>
+              )}
+              {tab === "payments" && (
+                <p>
+                  Includes unpaid attempts. Only paid orders contribute to
+                  revenue.
+                </p>
+              )}
+              {data.rows.length ? (
+                <div className="food-table">
+                  <table>
+                    <thead>
+                      <tr>
+                        {fields.map((k) => (
+                          <th key={k}>{k}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.rows.map((row, i) => (
+                        <tr key={i}>
+                          {fields.map((k) => (
+                            <td key={k}>{display(row, k)}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="empty-note">
+                  No matching records. Try another period or kiosk.
+                </p>
+              )}
+              <div className="food-tools">
+                <span>
+                  Page {page} of{" "}
+                  {Math.max(1, Math.ceil(data.count / data.pageSize))}
+                </span>
+                <button
+                  className="secondary-button"
+                  disabled={pending || busy || !data.count}
+                  onClick={() => download(false)}
+                >
+                  <Download size={17} /> CSV
+                </button>
+                <button
+                  className="secondary-button"
+                  disabled={page === 1}
+                  onClick={() => setPage(page - 1)}
+                >
+                  Previous
+                </button>
+                <button
+                  className="secondary-button"
+                  disabled={page * data.pageSize >= data.count}
+                  onClick={() => setPage(page + 1)}
+                >
+                  Next
+                </button>
+              </div>
+            </section>
+          )}
           <div className="metrics-grid dashboard-metrics">
             <PortalMetric
               label="Paid orders"
@@ -379,110 +727,6 @@ export default function SalesReports({
             Discounts {formatRupees(s.discount)} · Packaging{" "}
             {formatRupees(s.packaging)} · Sales by order date in IST
           </p>
-          {analytics ? (
-            <div className="food-charts">
-              {chart("Collections over time", data.trend, "#2563eb")}
-              {chart("Top dishes by quantity", data.top, "#7c3aed", true)}
-              {chart("Payment breakdown", data.methods, "#059669")}
-              {chart(
-                "Top categories by gross sales",
-                data.categories,
-                "#ea580c",
-              )}
-              {chart("Top kiosks by collections", data.fleet, "#0891b2")}
-            </div>
-          ) : (
-            <section className="module-card">
-              <div className="food-tools">
-                {Object.entries(labels).map(([v, l]) => (
-                  <button
-                    key={v}
-                    className={
-                      v === tab ? "primary-button" : "secondary-button"
-                    }
-                    onClick={() => {
-                      setTab(v as keyof typeof labels);
-                      setPage(1);
-                    }}
-                  >
-                    {l}
-                  </button>
-                ))}
-                <button
-                  className="secondary-button"
-                  disabled={busy || !data.count}
-                  onClick={() => download(false)}
-                >
-                  <Download size={17} /> CSV
-                </button>
-                <button
-                  className="secondary-button"
-                  disabled={busy || !data.count}
-                  onClick={() => download(true)}
-                >
-                  <Printer size={17} /> Print / PDF
-                </button>
-              </div>
-              {tab === "dishes" && (
-                <p>
-                  Gross sales include all dishes in matching paid orders, before
-                  discounts, tax and packaging.
-                </p>
-              )}
-              {tab === "payments" && (
-                <p>
-                  Includes unpaid attempts. Only paid orders count towards
-                  collections.
-                </p>
-              )}
-              {data.rows.length ? (
-                <div className="food-table">
-                  <table>
-                    <thead>
-                      <tr>
-                        {Object.keys(data.rows[0]).map((k) => (
-                          <th key={k}>{k}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.rows.map((row, i) => (
-                        <tr key={i}>
-                          {Object.entries(row).map(([k, v]) => (
-                            <td key={k}>{cell(k, v)}</td>
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <p className="empty-note">
-                  No matching records. Try another period or kiosk.
-                </p>
-              )}
-              <div className="food-tools">
-                <span>
-                  {data.count} records · Page {page} of{" "}
-                  {Math.max(1, Math.ceil(data.count / data.pageSize))}
-                </span>
-                <button
-                  className="secondary-button"
-                  disabled={page === 1}
-                  onClick={() => setPage(page - 1)}
-                >
-                  Previous
-                </button>
-                <button
-                  className="secondary-button"
-                  disabled={page * data.pageSize >= data.count}
-                  onClick={() => setPage(page + 1)}
-                >
-                  Next
-                </button>
-              </div>
-            </section>
-          )}
         </>
       )}
     </div>

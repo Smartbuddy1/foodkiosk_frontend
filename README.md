@@ -122,3 +122,17 @@ For updates, run `git pull --ff-only` in this checkout, repeat the install
 and build commands, then publish `client/dist/` as above. For local development
 use `npm ci --include=dev` and `npm run dev`. The development URL defaults to
 http://localhost:5173 and the local API to http://localhost:4000/api.
+
+
+## Project management
+
+Deploy the Food API through migration `202612160004_projects` before this UI.
+Sign in at `/foodkiosk/admin`. The server determines the account role.
+
+1. Create the client login in Clients. Set the welcome heading and description for the paired kiosk.
+2. Assign a project to that client in Projects. In Kiosks choose Assign Kiosk, select the client and active project, and save the one-time device key privately.
+3. Open Pricing to edit the client's shared product catalog. Client admins can manage the same prices and photos under Products.
+4. Open Service to see the selected machine's status, request an update check or disable it. The bell opens active alerts.
+5. Use Report or Analytics to apply client, machine and date filters. The financial year starts in April. Use the browser's Save as PDF option for PDF export.
+
+Kiosk Updates queues checks of the Windows agent's existing release feed. See the backend README for signed release notices. The demo build retains real admin authentication and simulated customer checkout.

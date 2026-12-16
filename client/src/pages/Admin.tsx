@@ -177,7 +177,7 @@ export default function Admin() {
   const title = scopedSuper ? "Super Admin" : user?.role === "manager" ? "Manager" : "Client Admin";
   return <AdminShell title={restaurant ? title+" · "+restaurant : title} pages={Object.keys(sections)} current={Object.keys(sections).find(k=>sections[k]===activeTab)!} onPage={p=>{setActiveTab(sections[p]); history.replaceState(null,"",location.pathname+location.search+(p==="Products"?"#products":""));}}>
     {error && <div role="alert">{error} <button onClick={() => refresh(n => n + 1)}>Retry</button></div>}
-    {scopedSuper && <a className="back-link" href={appPath("admin")}>Back to clients</a>}
+    {scopedSuper && <a className="back-link" href={appPath("admin#clients")}>Back to clients</a>}
     {["dashboard","orders"].includes(activeTab) && <div className="module-card analytics-filter-card"><div className="settings-grid analytics-filter-grid"><label className="setting-field">Kiosk<select value={kioskId} onChange={e=>setKioskId(e.target.value)}><option value="">All kiosks</option>{devices.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label></div></div>}
     {activeTab==="kiosks" && <>
       {typeof settings?.restaurantId==="string" &&
@@ -319,7 +319,7 @@ export default function Admin() {
         </section>
       )}
 
-      {(activeTab==="reports" || activeTab==="analytics") && <SalesReports analytics={activeTab==="analytics"}/>}
+      {(activeTab==="reports" || activeTab==="analytics") && <SalesReports key={activeTab} analytics={activeTab==="analytics"}/>}
       {activeTab==="analytics" && (<section>
           <div className="module-card">
             <h2 className="mb-3 text-2xl font-bold">Activity Log</h2>

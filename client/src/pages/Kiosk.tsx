@@ -391,6 +391,7 @@ export default function Kiosk() {
   const [receiptCountdown, setReceiptCountdown] = useState(15);
   const [toast, setToast] = useState("");
 
+  const [brand,setBrand]=useState<{kioskHeading:string|null;kioskDescription:string|null}>();
   const [device,setDevice]=useState({issue:preview ? null : "Checking kiosk" as string|null,restaurantId:previewClient});
   const [menuReady,setMenuReady]=useState(hostedDemo);
   const [recovering,setRecovering]=useState(!preview && !!sessionStorage.getItem("food-pending-signature"));
@@ -470,6 +471,7 @@ export default function Kiosk() {
     if(!device.restaurantId || device.issue) return;
     const load=()=>Promise.all([api.categories(device.restaurantId),api.items("?restaurantId="+encodeURIComponent(device.restaurantId))]).then(([c,i])=>{
       if(live){
+        setBrand(c.brand);
         setCategories(c.categories);
         setActiveCategory(id=>c.categories.some(cat=>cat.id===id) ? id : "all");
         setItems(i.items.map(item=>({...item,imageUrl:photoUrl(item.imageUrl)})));
@@ -593,7 +595,8 @@ export default function Kiosk() {
           <img className="absolute inset-0 h-full w-full object-cover opacity-55" src="https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=1800&q=80" alt="Artisanal Burger" />
           <div className="relative mx-auto w-full max-w-4xl px-6 py-5 text-center">
             <div className="mx-auto mb-6 flex h-24 w-24 sm:mb-8 sm:h-28 sm:w-28 items-center justify-center rounded-full bg-ember text-4xl sm:text-5xl font-bold shadow-kiosk"><Utensils size={46}/></div>
-            <h1 className="text-5xl font-bold sm:text-7xl md:text-8xl">Food Kiosk</h1>
+            <h1 className="text-5xl font-bold sm:text-7xl md:text-8xl break-words">{brand?.kioskHeading || "Food Kiosk"}</h1>
+            {brand?.kioskDescription && <p className="mt-5 text-2xl break-words">{brand.kioskDescription}</p>}
             <button className="mt-8 rounded-md bg-bun px-8 py-4 text-2xl sm:mt-12 sm:px-12 sm:py-5 sm:text-3xl font-bold text-ink shadow-kiosk" disabled={!!issue} onClick={() => setStep("language")}>{t("Tap to Start")}</button>
           </div>
           <footer className="welcome-footer">

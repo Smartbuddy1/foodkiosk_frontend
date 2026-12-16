@@ -84,3 +84,203 @@
   font-size: 14px;
   color: #52647c;
 }
+
+.food-admin .food-sales {
+  gap: 30px;
+}
+.food-admin .report-tabs {
+  display: flex;
+  gap: 40px;
+  border-bottom: 2px solid #e2e8f0;
+  overflow: auto;
+}
+.food-admin .report-tabs button {
+  font-size: 20px;
+  font-weight: bold;
+  border-bottom: 3px solid transparent;
+  padding: 16px 5px;
+  white-space: nowrap;
+}
+.food-admin .report-tabs [aria-pressed="true"] {
+  color: #3b82f6;
+  border-color: currentColor;
+}
+.food-admin .food-sales .report-form {
+  display: grid;
+  gap: 20px;
+}
+.food-admin .food-sales .report-form label {
+  font-size: 18px;
+  gap: 10px;
+  font-weight: 400;
+  color: var(--ink);
+}
+.food-admin
+  .food-sales
+  .report-form
+  :is(select, input[type="date"], input[type="search"]),
+.food-admin .food-sales .report-form .primary-button {
+  font-size: 18px;
+  min-height: 63px;
+  border-radius: 13px;
+  padding-inline: 24px;
+}
+.food-admin .report-selects,
+.food-admin .report-period,
+.food-admin .food-sales .report-form fieldset,
+.food-admin .food-sales .report-form fieldset label {
+  display: flex;
+  align-items: end;
+  gap: 20px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.food-admin .report-selects label,
+.food-admin .report-period label {
+  flex: 1 1 215px;
+}
+.food-admin .food-sales .report-form:not(.graphical) .report-selects label {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 25px;
+}
+.food-admin .food-sales .report-form fieldset label {
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 14px;
+  font-size: 19px;
+}
+.food-admin .food-sales .report-form fieldset {
+  gap: 30px;
+  padding-inline: 5px;
+}
+.food-admin .food-sales .report-form input[type="radio"] {
+  min-height: 0;
+  width: 23px;
+  height: 23px;
+  accent-color: #2563eb;
+  padding: 0;
+}
+.food-admin .food-sales .report-form summary {
+  font-size: 14px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.food-admin .food-sales .report-form details[open] summary {
+  margin-bottom: 16px;
+}
+.food-admin .transactions h2 {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+.food-admin .transactions h2 svg {
+  color: #1d4ed8;
+  background: #eff6ff;
+  padding: 8px;
+  border-radius: 8px;
+  width: 40px;
+  height: 40px;
+}
+.food-admin .transactions .dashboard-card-header {
+  border-bottom: 1px solid #f1f5f9;
+  padding-bottom: 18px;
+  margin-bottom: 24px;
+}
+.food-admin .transactions .food-table td {
+  font-size: 17px;
+}
+.food-admin .transactions td:nth-child(4) {
+  white-space: normal;
+  min-width: 160px;
+}
+.food-admin .revenue-chart {
+  text-align: center;
+  min-width: 0;
+}
+.food-admin .revenue-chart h2 {
+  margin-bottom: 40px;
+}
+.food-admin .revenue-chart p {
+  color: #059669;
+  font-weight: bold;
+  margin-top: 28px;
+}
+.food-admin .chart-total {
+  width: min(220px, 100%);
+  margin: 0 8% 12px auto;
+  border-radius: 12px;
+  padding: 4px 18px;
+  background: #ecfdf5;
+  border: 1px solid #86efac;
+  color: #047857;
+  font-size: 14px;
+  text-align: left;
+}
+.food-admin .chart-total b {
+  display: block;
+}
+@media (min-width: 1500px) {
+  .food-admin .food-sales .graphical {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 24px;
+  }
+  .food-admin .food-sales .graphical .report-selects,
+  .food-admin .food-sales .graphical .report-period {
+    flex: 1 1 370px;
+    flex-wrap: nowrap;
+  }
+  .food-admin .food-sales .graphical details {
+    width: 100%;
+  }
+  .food-admin .food-sales .graphical label,
+  .food-admin .food-sales .graphical legend {
+    font-size: 16px;
+    font-weight: bold;
+  }
+  .food-admin .food-sales .graphical fieldset {
+    padding-bottom: 14px;
+  }
+  .food-admin .food-sales .graphical legend {
+    margin-bottom: 25px;
+  }
+  .food-admin .revenue-chart:has(.chart-total) {
+    padding: 35px 10%;
+  }
+}
+@media (max-width: 750px) {
+  .food-admin .food-sales {
+    gap: 18px;
+  }
+  .food-admin .report-tabs {
+    gap: 16px;
+  }
+  .food-admin .report-tabs button {
+    font-size: 16px;
+  }
+  .food-admin .food-sales .report-form:not(.graphical) .report-selects label {
+    padding: 12px;
+  }
+  .food-admin
+    .food-sales
+    .report-form
+    :is(select, input[type="date"], input[type="search"]),
+  .food-admin .food-sales .report-form .primary-button {
+    padding-inline: 10px;
+    min-height: 48px;
+    font-size: 16px;
+  }
+  .food-admin .food-sales .report-form fieldset {
+    gap: 10px;
+  }
+  .food-admin .food-sales .report-form fieldset label {
+    font-size: 16px;
+    gap: 6px;
+  }
+  .food-admin .food-sales .report-form input[type="radio"] {
+    width: 18px;
+    height: 18px;
+  }
+}

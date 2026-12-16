@@ -102,7 +102,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
 export const api = {
   health: () => request<{ ok: boolean }>("/health"),
-  categories: (id:string) => request<{ categories: CategoryDto[] }>("/menu/categories?restaurantId="+encodeURIComponent(id)),
+  categories: (id:string) => request<{ categories: CategoryDto[]; brand?:{kioskHeading:string|null;kioskDescription:string|null} }>("/menu/categories?restaurantId="+encodeURIComponent(id)),
   items: (params = "") => request<{ items: MenuItemDto[] }>(`/menu/items${params}`),
   readyTokens: () =>
     request<{ tokens: Array<{ id: number; tokenNumber: number; status: OrderStatus; updatedAt: string }> }>(
