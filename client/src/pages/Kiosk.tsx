@@ -4,7 +4,7 @@ import { appPath } from "../lib/appPath";
 import { fallbackCategories, fallbackItems } from "../data/fallbackMenu";
 import MenuSearch from "./MenuSearch";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Headset, Home, Minus, Plus, ShoppingCart, Trash2, Utensils } from "lucide-react";
+import { ArrowRight, Check, ChevronLeft, ChevronUp, ShoppingBag, Headset, Home, Minus, Plus, ShoppingCart, Trash2, Utensils } from "lucide-react";
 import { getTranslation } from "../utils/translations";
 import type { MenuItemDto, OrderDto, OrderType } from "@food/shared";
 import { api, type OrderInput } from "../lib/api";
@@ -13,6 +13,7 @@ import UpiPayment from "./UpiPayment";
 import {checkout,recoverPayment,savedQr,clearQr,type UpiQr} from "../lib/checkout";
 import type { CategoryDto } from "@food/shared";
 import { useIdleReset } from "../hooks/useIdleReset";
+import { summarizeCart } from "../lib/summarizeCart";
 import { getKioskMode } from "../lib/kioskMode";
 
 const { hostedDemo, preview, previewClient, previewMenu } = getKioskMode({
@@ -101,10 +102,6 @@ function getLineUnitPrice(line: CartLine) {
   return line.item.price + line.variantDelta + line.addons.reduce((sum, addon) => sum + addon.price, 0);
 }
 
-function cartQuantity(cart: CartLine[]) {
-  return cart.reduce((sum, line) => sum + line.quantity, 0);
-}
-
 function toOrderInput(
   cart: CartLine[],
   orderType: OrderType,
@@ -130,11 +127,69 @@ function toOrderInput(
 function ProductPhoto({src, className}: {src: string; className: string}) {
   const [failed, setFailed] = useState<string>();
   if (!src || failed === src) {
-    return <div aria-hidden="true" className={className + " grid place-items-center bg-amber-50 text-amber-700"}>
+    return <span aria-hidden="true" className={className + " grid place-items-center bg-amber-50 text-amber-700"}>
       <Utensils size={36}/>
-    </div>;
+    </span>;
   }
   return <img src={src} className={className} alt="" onError={() => setFailed(src)} />;
+}
+
+function MenuCart({
+  cart, orderType, total, addition, t, onEdit, onReview,
+}: {
+  cart: CartLine[];
+  orderType: OrderType;
+  total: number;
+  addition: CartAddition | null;
+  t: Translate;
+  onEdit: () => void;
+  onReview: () => void;
+}) {
+  const { count, products } = useMemo(() => summarizeCart(cart), [cart]);
+  const service = t(orderType === "dine_in" ? "Dine In" : "Takeaway");
+  const more = (quantity: number) => quantity > 0 && (
+    <span className="cart-more">{t("+{count} more").replace("{count}", String(quantity))}</span>
+  );
+  const remaining = count - products[0].quantity;
+
+  return (
+    <aside aria-label={t("Cart")} className="menu-cart" data-added={!!addition}>
+      <div className="menu-cart-inner">
+        <button type="button" className="menu-cart-summary" aria-haspopup="dialog" onClick={onEdit}>
+          <span className="menu-cart-icon">
+            <ShoppingBag aria-hidden="true" />
+            <span className="cart-count"><span className="sr-only">{t("Items in cart")} </span>{count}</span>
+            {addition && <CartFlight key={addition.line.lineId} {...addition} />}
+          </span>
+          <span className="menu-cart-copy">
+            <strong>{t("Your order")} <ChevronUp aria-hidden="true" /></strong>
+            <span className="cart-service" aria-live="polite">
+              {addition ? <><Check aria-hidden="true" />{t("Added to cart")}</> : service}
+            </span>
+          </span>
+          <span className="cart-products">
+            {products.slice(0, 2).map(({ item, quantity }) => (
+              <span key={item.id} className="cart-product">
+                <ProductPhoto className="cart-thumbnail" src={item.imageUrl} />
+                <span className="cart-product-text" translate="no">
+                  <b>{quantity} × </b>{item.name}
+                </span>
+              </span>
+            ))}
+            <span className="cart-more-small">{more(remaining)}</span>
+            <span className="cart-more-wide">{more(remaining - (products[1]?.quantity ?? 0))}</span>
+          </span>
+        </button>
+        <div className="menu-cart-total" aria-live="polite" aria-atomic="true">
+          <span>{t(preview ? "Total" : "Est. total")}</span>
+          <strong>{formatRupees(total)}</strong>
+        </div>
+        <button type="button" className="menu-checkout" onClick={onReview}>
+          {t("Review order")} <span><ArrowRight aria-hidden="true" /></span>
+        </button>
+      </div>
+    </aside>
+  );
 }
 
 function VegBadge({ isVeg, t }: { isVeg: boolean; t: Translate }) {
@@ -760,30 +815,11 @@ export default function Kiosk() {
               </article>)}</div>
           </div>
           {cart.length > 0 && (
-            <aside aria-label={t("Cart")} className="menu-cart" data-added={!!addition}>
-              <div className="menu-cart-inner">
-                <button className="menu-cart-summary" aria-label={t("Cart")} onClick={() => setCartOpen(true)}>
-                  <span className="menu-cart-icon">
-                    <ShoppingCart size={22} aria-hidden="true" />
-                    {addition && <CartFlight key={addition.line.lineId} {...addition} />}
-                  </span>
-                  <span className="menu-cart-copy">
-                    <strong>{t("Cart")} ({cartQuantity(cart)})</strong>
-                    <span aria-live="polite" translate={addition ? undefined : "no"}>{addition
-                      ? t("Added to cart")
-                      : cart.map(line => `${line.quantity} × ${line.item.name}`).join(" · ")}</span>
-                  </span>
-                  <ChevronRight size={16} aria-hidden="true" />
-                </button>
-                <div className="menu-cart-total">
-                  <span>{t("Total")}</span>
-                  <strong>{formatRupees(totals.total)}</strong>
-                </div>
-                <button className="menu-checkout" onClick={() => {setToast("");setStep("review")}}>
-                  {t("Checkout")} <ChevronRight size={18} aria-hidden="true" />
-                </button>
-              </div>
-            </aside>
+            <MenuCart
+              cart={cart} orderType={orderType} total={estimated.total} addition={addition} t={t}
+              onEdit={() => setCartOpen(true)}
+              onReview={() => { setToast(""); setStep("review"); }}
+            />
           )}
         </section>
       )}
