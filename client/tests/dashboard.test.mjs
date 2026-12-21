@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { series, week, statusSegments } from "../src/pages/chartData.ts";
 import { getTranslation } from "../src/utils/translations.ts";
+import { fallbackItems } from "../src/data/fallbackMenu.ts";
 import { marathiMenu } from "../src/data/marathiMenu.ts";
 
 test("Kiosk segments cover each device once, including unknown or missing check-ins", () => {
@@ -76,4 +77,8 @@ test("Marathi controls are separate from sample catalog names", () => {
   assert.equal(marathiMenu("Drinks"), "पेये");
   assert.equal(marathiMenu("My Cafe"), "My Cafe");
   assert.equal(getTranslation("Marathi", "constructor"), "constructor");
+});
+
+test("Product names stay as entered in the sample catalog", () => {
+  for (const { name } of fallbackItems) assert.equal(marathiMenu(name), name);
 });

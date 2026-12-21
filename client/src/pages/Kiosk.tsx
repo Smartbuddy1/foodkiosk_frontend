@@ -204,12 +204,12 @@ function ItemDetailModal({
 
   return (
     <div className="kiosk-detail fixed inset-0 z-40 flex items-end bg-black/40 p-3 sm:items-center sm:justify-center">
-      <div role="dialog" aria-modal="true" aria-label={menuText(item.name)} className="flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-lg bg-white shadow-kiosk">
+      <div role="dialog" aria-modal="true" aria-label={item.name} className="flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-lg bg-white shadow-kiosk">
         <div className="detail-content grid min-h-0 gap-4 overflow-y-auto overscroll-contain p-4 sm:grid-cols-[minmax(0,30%)_minmax(0,1fr)]">
           <ProductPhoto className="h-60 w-full rounded-md object-cover" src={item.imageUrl} />
           <div>
             <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
-              <h2 className="text-3xl font-bold">{menuText(item.name)}</h2>
+              <h2 translate="no" className="text-3xl font-bold">{item.name}</h2>
               <VegBadge t={t} isVeg={item.isVeg} />
             </div>
             <p className="text-lg text-steel">{menuText(item.description)}</p>
@@ -393,7 +393,7 @@ function CartDrawer({
               <div className="flex gap-3">
                 <ProductPhoto className="h-24 w-24 rounded-md object-cover" src={line.item.imageUrl} />
                 <div className="min-w-0 flex-1">
-                  <h3 className="text-xl font-bold">{menuText(line.item.name)}</h3>
+                  <h3 translate="no" className="text-xl font-bold">{line.item.name}</h3>
                   <p className="text-sm text-steel">
                     {line.variantLabel ? menuText(line.variantLabel) : t("Regular")} {line.addons.length ? `+ ${line.addons.map((a) => menuText(a.label)).join(", ")}` : ""}
                   </p>
@@ -592,7 +592,8 @@ export default function Kiosk() {
       const query = search.trim().toLowerCase();
       const searchMatch =
         !query ||
-        [item.name, item.description, item.category?.name].some(value => value &&
+        item.name.toLowerCase().includes(query) ||
+        [item.description, item.category?.name].some(value => value &&
           (value.toLowerCase().includes(query) || menuText(value).toLowerCase().includes(query)));
       return categoryMatch && searchMatch;
     });
@@ -701,7 +702,10 @@ export default function Kiosk() {
         </section>
       )}
       {step === "language" && (
-        <section className="page-transition kiosk-choice mx-auto flex min-h-dvh max-w-5xl flex-col justify-center px-5">
+        <section className="page-transition kiosk-choice mx-auto flex min-h-dvh max-w-5xl flex-col justify-center px-5 py-8">
+          <button type="button" className="mb-6 flex min-h-12 w-fit items-center gap-2 rounded-md border border-amber-200 bg-white px-4 py-2 font-bold sm:px-5" onClick={reset}>
+            <ChevronLeft size={22} aria-hidden="true" />{t("Back")}
+          </button>
           <h1 className="mb-6 text-4xl font-bold sm:mb-8 sm:text-6xl">{t("Select Language")}</h1>
           <div className="grid gap-4 sm:grid-cols-3">
             {(Object.keys(languages) as Language[]).map(option => (
@@ -747,7 +751,7 @@ export default function Kiosk() {
             <div className="kiosk-products mx-auto grid gap-4 p-4">{filteredItems.map(item=>
               <article key={item.id} className={`flex flex-col overflow-hidden rounded-lg border bg-white shadow-sm ${item.isAvailable?"border-amber-200":"border-slate-200 opacity-55 grayscale"}`}>
                 <ProductPhoto className="kiosk-product-photo w-full object-cover" src={item.imageUrl} />
-                <div className="flex flex-1 flex-col p-4"><div className="mb-2 flex items-start justify-between gap-3"><h2 className="min-w-0 text-xl sm:text-2xl font-bold">{menuText(item.name)}</h2><VegBadge t={t} isVeg={item.isVeg}/></div>
+                <div className="flex flex-1 flex-col p-4"><div className="mb-2 flex items-start justify-between gap-3"><h2 translate="no" className="min-w-0 text-xl sm:text-2xl font-bold">{item.name}</h2><VegBadge t={t} isVeg={item.isVeg}/></div>
                   <p className="min-h-12 text-sm sm:text-base text-steel">{menuText(item.description)}</p>
                   <div className="mt-auto flex items-center justify-between gap-3 pt-4"><strong className="text-xl sm:text-2xl">{formatRupees(item.price)}</strong>
                     <button className="flex items-center gap-1 sm:gap-2 rounded-md bg-ember px-4 py-2 sm:px-5 font-bold text-white disabled:bg-slate-400" disabled={!item.isAvailable} onClick={()=>setSelectedItem(item)}><Plus size={20}/>{item.isAvailable?t("Add"):t("Out")}</button>
@@ -765,9 +769,9 @@ export default function Kiosk() {
                   </span>
                   <span className="menu-cart-copy">
                     <strong>{t("Cart")} ({cartQuantity(cart)})</strong>
-                    <span aria-live="polite">{addition
+                    <span aria-live="polite" translate={addition ? undefined : "no"}>{addition
                       ? t("Added to cart")
-                      : cart.map(line => `${line.quantity} × ${menuText(line.item.name)}`).join(" · ")}</span>
+                      : cart.map(line => `${line.quantity} × ${line.item.name}`).join(" · ")}</span>
                   </span>
                   <ChevronRight size={16} aria-hidden="true" />
                 </button>
@@ -800,7 +804,7 @@ export default function Kiosk() {
                   <div className="flex justify-between gap-4">
                     <img className="hidden rounded-md object-cover" src={line.item.imageUrl} alt="" />
                     <div className="min-w-0 flex-1">
-                      <h2 className="text-lg sm:text-2xl font-bold">{menuText(line.item.name)}</h2>
+                      <h2 translate="no" className="text-lg sm:text-2xl font-bold">{line.item.name}</h2>
                       <p className="text-sm sm:text-base text-steel">
                         {line.quantity} x {line.variantLabel ? menuText(line.variantLabel) : t("Regular")}
                       </p>
@@ -858,7 +862,7 @@ export default function Kiosk() {
             <div className="receipt-items min-h-0 overflow-y-auto overscroll-contain">
               {createdOrder.items.map((item) => (
                 <div key={item.id} className="flex justify-between gap-3 border-b border-amber-100 py-2 text-base sm:text-lg last:border-b-0">
-                  <span>{item.quantity} x {menuText(item.name)}</span>
+                  <span translate="no">{item.quantity} x {item.name}</span>
                   <strong className="whitespace-nowrap">{formatRupees(item.unitPrice * item.quantity)}</strong>
                 </div>
               ))}
