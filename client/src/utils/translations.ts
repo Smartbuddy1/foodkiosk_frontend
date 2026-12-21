@@ -1,7 +1,6 @@
 export const translations: Record<string, Record<string, string>> = {
   Marathi: {
     Home: "मुख्य स्क्रीन",
-    "Tap to Start": "सुरू करण्यासाठी स्पर्श करा",
     "Select Language": "भाषा निवडा",
     "Choose Order Type": "ऑर्डरचा प्रकार निवडा",
     Back: "मागे",
@@ -113,7 +112,6 @@ export const translations: Record<string, Record<string, string>> = {
       "कृपया भुगतान की पुष्टि होने तक प्रतीक्षा करें।",
     "Checking with Razorpay again. If you paid, please don’t pay twice.":
       "भुगतान की जाँच फिर से हो रही है। अगर पैसे कट गए हैं तो दोबारा भुगतान न करें।",
-    "Tap to Start": "शुरू करने के लिए टैप करें",
     "Select Language": "भाषा चुनें",
     "Choose Order Type": "ऑर्डर प्रकार चुनें",
     Back: "पीछे",

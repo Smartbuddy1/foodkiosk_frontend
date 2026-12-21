@@ -11,10 +11,12 @@ Deploy the matching Food API with its photo and session migrations first.
 Open the client account's **Products** page to manage categories, upload
 photos, change prices and set availability. In a browser, **Preview kiosk**
 opens the restaurant's published menu with simulated checkout in both builds.
-The base demo URL shows the sample menu. A paired Windows kiosk ignores
-preview links and uses the restaurant assigned to the device.
+The regular build serves a sample menu and simulated checkout in a browser
+at /foodkiosk/ without requiring a Windows agent. A Windows kiosk on the
+same URL ignores preview links, uses its assigned restaurant and blocks
+ordering when its agent is offline. Use the regular build for this setup.
 
-Select **मराठी** after **Tap to Start** for Marathi controls, search,
+Select **मराठी** after **Tap to Order** for Marathi controls, search,
 order review, UPI instructions and the on-screen token. The on-screen
 keyboard also switches to English. Only the sample catalog has built-in
 translations. Client catalog entries and brand text display as entered.
@@ -23,10 +25,10 @@ The kiosk resets the language for the next customer.
 Dashboard charts use the last seven Indian calendar days and the latest
 device check-in. Analytics groups paid orders by day or month through
 the current day. Run `node --test client/tests/*.test.mjs` with Node 24
-for chart and translation checks.
+for kiosk mode, chart and translation checks.
 
-Use the existing Food Kiosk checkout and Nginx route. This publishes the
-demo for every browser or kiosk that opens this URL. Admin and Super Admin
+For a dedicated demo site, use the demo build below.
+It simulates checkout for every browser or kiosk that opens this URL. Admin and Super Admin
 both sign in at `/foodkiosk/admin` with real Food accounts. The server role
 determines which dashboard opens. Bookmarks for `/foodkiosk/super-admin` and
 `/foodkiosk/login` redirect to the shared sign-in. Kitchen staff use
@@ -46,7 +48,7 @@ Open `/foodkiosk/`, add a sample item, continue to payment and choose
 and simulates checkout entirely in the browser. To switch the same URL back
 to paired checkout, publish the regular build below.
 
-## Paired kiosk deployment on the frontend EC2
+## Shared browser demo and paired kiosk deployment on the frontend EC2
 
 Use Node 24, npm and rsync. Run from the deployment account:
 

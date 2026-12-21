@@ -13,12 +13,16 @@ import UpiPayment from "./UpiPayment";
 import {checkout,recoverPayment,savedQr,clearQr,type UpiQr} from "../lib/checkout";
 import type { CategoryDto } from "@food/shared";
 import { useIdleReset } from "../hooks/useIdleReset";
+import { getKioskMode } from "../lib/kioskMode";
 
-const allowPreview = !window.foodDevice && (location.pathname === appPath("preview") || import.meta.env.MODE === "demo");
-const previewMenu = allowPreview ? new URLSearchParams(location.search).get("previewMenu") : "";
-const previewClient: string = previewMenu || (import.meta.env.DEV ? (import.meta.env.VITE_PREVIEW_CLIENT_ID || "") : "");
-const hostedDemo = import.meta.env.MODE === "demo" && !previewMenu;
-const preview = hostedDemo || Boolean(previewClient);
+const { hostedDemo, preview, previewClient, previewMenu } = getKioskMode({
+  demoBuild: import.meta.env.MODE === "demo",
+  hasDevice: Boolean(window.foodDevice),
+  userAgent: navigator.userAgent,
+  previewPath: location.pathname === appPath("preview"),
+  menuId: new URLSearchParams(location.search).get("previewMenu"),
+  devClient: import.meta.env.DEV ? import.meta.env.VITE_PREVIEW_CLIENT_ID : undefined,
+});
 
 const RECEIPT_SECONDS = 15;
 const languages = {
@@ -682,7 +686,7 @@ export default function Kiosk() {
             <div className="mx-auto mb-6 flex h-24 w-24 sm:mb-8 sm:h-28 sm:w-28 items-center justify-center rounded-full bg-ember text-4xl sm:text-5xl font-bold shadow-kiosk"><Utensils size={46}/></div>
             <h1 className="text-5xl font-bold sm:text-7xl md:text-8xl break-words">{brand?.kioskHeading || "Food Kiosk"}</h1>
             {brand?.kioskDescription && <p className="mt-5 text-2xl break-words">{brand.kioskDescription}</p>}
-            <button className="mt-8 rounded-md bg-bun px-8 py-4 text-2xl sm:mt-12 sm:px-12 sm:py-5 sm:text-3xl font-bold text-ink shadow-kiosk" disabled={!!issue} onClick={() => setStep("language")}>{t("Tap to Start")}<small lang="mr" className="block text-base mt-1">{getTranslation("Marathi", "Tap to Start")}</small></button>
+            <button lang="en" className="mt-8 rounded-md bg-bun px-8 py-4 text-2xl sm:mt-12 sm:px-12 sm:py-5 sm:text-3xl font-bold text-ink shadow-kiosk" disabled={!!issue} onClick={() => setStep("language")}>Tap to Order</button>
           </div>
           <footer className="welcome-footer">
             <div className="welcome-footer-brand">
