@@ -17,12 +17,12 @@ import {
   XAxis,
   YAxis
 } from "recharts";
-import { Download, LogOut, RefreshCw, Save, ToggleLeft, ToggleRight, UserPlus } from "lucide-react";
+import { Download, UserPlus } from "lucide-react";
 import type { AnalyticsSummaryDto, OrderDto, OrderStatus } from "@food/shared";
 import { API_URL, request, api, clearAuth, getStoredToken, getStoredUser } from "../lib/api";
 import { formatRupees, statusTone } from "../lib/format";
 
-type Tab = "dashboard" | "menu" | "reports" | "orders" | "promos" | "staff" | "analytics" | "settings" | "kiosks";
+type Tab = "dashboard" | "menu" | "reports" | "orders" | "staff" | "analytics" | "settings" | "kiosks";
 
 const statusOptions: OrderStatus[] = ["new", "preparing", "ready", "collected", "cancelled"];
 
@@ -32,7 +32,6 @@ export default function Admin() {
   const [retry, refresh] = useState(0);
   const [summary, setSummary] = useState<AnalyticsSummaryDto | null>(null);
   const [orders, setOrders] = useState<OrderDto[]>([]);
-  const [promos, setPromos] = useState<Array<Record<string, unknown>>>([]);
   const [staff, setStaff] = useState<Array<Record<string, unknown>>>([]);
   const [settings, setSettings] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState("");
@@ -40,15 +39,6 @@ export default function Admin() {
   const [paymentFilter, setPaymentFilter] = useState("");
   const user = getStoredUser();
 
-  const [promoForm, setPromoForm] = useState({
-    code: "",
-    discountType: "percentage",
-    discountValue: "10",
-    minOrder: "199",
-    maxUses: "100",
-    validFrom: new Date().toISOString().slice(0, 10),
-    validTo: new Date(Date.now() + 1000 * 60 * 60 * 24 * 30).toISOString().slice(0, 10)
-  });
   const [staffForm, setStaffForm] = useState({
     name: "",
     email: "",
@@ -89,9 +79,6 @@ export default function Admin() {
           const [data, list] = await Promise.all([api.adminOrders(currentToken, orderParams), fleet]);
           if (live) { setOrders(data.orders); setDevices(list.devices); }
         }
-      } else if (activeTab === "promos") {
-        const data = await api.promos(currentToken);
-        if (live) setPromos(data.promos);
       } else if (activeTab === "staff") {
         const data = await api.staff(currentToken);
         if (live) setStaff(data.staff);
@@ -146,23 +133,6 @@ export default function Admin() {
     window.URL.revokeObjectURL(url);
   }
 
-  async function createPromo(event: FormEvent) {
-    event.preventDefault();
-    if (!token) return;
-    try {
-      await api.createPromo(token, {
-        ...promoForm,
-        discountValue: Number(promoForm.discountValue),
-        minOrder: Number(promoForm.minOrder),
-        maxUses: Number(promoForm.maxUses)
-      });
-      setPromoForm((current) => ({ ...current, code: "" }));
-      refresh(n => n + 1);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to create promo");
-    }
-  }
-
   async function createStaff(event: FormEvent) {
     event.preventDefault();
     if (!token) return;
@@ -177,7 +147,7 @@ export default function Admin() {
 
   const sections:Record<string,Tab>={Dashboard:"dashboard",Products:"menu",Orders:"orders",Reports:"reports",Analytics:"analytics",Kiosks:"kiosks"};
   const scopedSuper=user?.role==="super_admin";
-  if(scopedSuper) Object.assign(sections,{Promotions:"promos",Staff:"staff",Settings:"settings"});
+  if(scopedSuper) Object.assign(sections,{Staff:"staff",Settings:"settings"});
   const restaurant = settings?.restaurantName;
   const title = scopedSuper ? "Super Admin" : user?.role === "manager" ? "Manager" : "Client Admin";
   return <AdminShell title={restaurant ? title+" · "+restaurant : title} pages={Object.keys(sections)} current={Object.keys(sections).find(k=>sections[k]===activeTab)!} onPage={p=>{setActiveTab(sections[p]); history.replaceState(null,"",location.pathname+location.search+(p==="Products"?"#products":""));}}>
@@ -266,39 +236,6 @@ export default function Admin() {
       )}
 
       {activeTab === "menu" && token && <Products token={token} />}
-
-      {activeTab === "promos" && (
-        <section className="grid gap-4 xl:grid-cols-[380px_1fr]">
-          <form className="module-card" onSubmit={createPromo}>
-            <h2 className="mb-3 text-2xl font-bold">Create Promo</h2>
-            <input className="mb-3 h-14 w-full rounded-md border border-slate-200 px-3" placeholder="Code" value={promoForm.code} onChange={(event) => setPromoForm({ ...promoForm, code: event.target.value.toUpperCase() })} />
-            <select className="mb-3 h-14 w-full rounded-md border border-slate-200 px-3" value={promoForm.discountType} onChange={(event) => setPromoForm({ ...promoForm, discountType: event.target.value })}>
-              <option value="percentage">Percentage</option>
-              <option value="flat">Flat</option>
-            </select>
-            <input className="mb-3 h-14 w-full rounded-md border border-slate-200 px-3" placeholder="Discount" value={promoForm.discountValue} onChange={(event) => setPromoForm({ ...promoForm, discountValue: event.target.value })} />
-            <input className="mb-3 h-14 w-full rounded-md border border-slate-200 px-3" placeholder="Minimum order" value={promoForm.minOrder} onChange={(event) => setPromoForm({ ...promoForm, minOrder: event.target.value })} />
-            <input className="mb-3 h-14 w-full rounded-md border border-slate-200 px-3" placeholder="Max uses" value={promoForm.maxUses} onChange={(event) => setPromoForm({ ...promoForm, maxUses: event.target.value })} />
-            <input className="mb-3 h-14 w-full rounded-md border border-slate-200 px-3" type="date" value={promoForm.validFrom} onChange={(event) => setPromoForm({ ...promoForm, validFrom: event.target.value })} />
-            <input className="mb-3 h-14 w-full rounded-md border border-slate-200 px-3" type="date" value={promoForm.validTo} onChange={(event) => setPromoForm({ ...promoForm, validTo: event.target.value })} />
-            <button className="flex w-full items-center justify-center gap-2 rounded-md bg-blue-600 px-4 font-bold text-white">
-              <Save size={20} />
-              Save Promo
-            </button>
-          </form>
-          <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
-            {promos.map((promo) => (
-              <article key={String(promo.id)} className="module-card">
-                <h2 className="text-3xl font-bold">{String(promo.code)}</h2>
-                <p className="text-steel">
-                  {String(promo.discountType)} | {String(promo.usedCount)} used
-                </p>
-                <p className="mt-2 text-xl font-bold">Min {formatRupees(Number(promo.minOrder ?? 0))}</p>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
 
       {activeTab === "staff" && (
         <section className="grid gap-4 xl:grid-cols-[380px_1fr]">

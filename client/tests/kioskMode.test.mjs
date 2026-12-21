@@ -31,10 +31,12 @@ test("Product previews keep the chosen restaurant and never enable real payments
 
 test("A paired kiosk or an Electron shell with a failed preload still requires the agent", () => {
   for (const device of [{ hasDevice: true }, { userAgent: "Chrome/141.0 Electron/39.0" }]) {
-    for (const previewPath of [false, true]) {
-      assert.deepEqual(getKioskMode({ ...browser, ...device, previewPath, menuId: "other" }), {
-        preview: false, hostedDemo: false, previewClient: "", previewMenu: "",
-      });
+    for (const demoBuild of [false, true]) {
+      for (const previewPath of [false, true]) {
+        assert.deepEqual(getKioskMode({ ...browser, ...device, demoBuild, previewPath, menuId: "other" }), {
+          preview: false, hostedDemo: false, previewClient: "", previewMenu: "",
+        });
+      }
     }
   }
 });

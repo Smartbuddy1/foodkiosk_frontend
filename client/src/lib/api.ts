@@ -145,14 +145,6 @@ export const api = {
       token,
       body: JSON.stringify(body)
     }),
-  promos: (token: string) =>
-    request<{ promos: Array<Record<string, unknown>> }>("/admin/promos", { token }),
-  createPromo: (token: string, body: Record<string, unknown>) =>
-    request<{ promo: Record<string, unknown> }>("/admin/promos", {
-      method: "POST",
-      token,
-      body: JSON.stringify(body)
-    }),
   staff: (token: string) => request<{ staff: AuthUser[] }>("/admin/staff", { token }),
   createStaff: (token: string, body: Record<string, unknown>) =>
     request<{ staff: AuthUser }>("/admin/staff", {

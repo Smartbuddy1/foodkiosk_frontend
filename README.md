@@ -30,7 +30,7 @@ the current day. Run `node --test client/tests/*.test.mjs` with Node 24
 for kiosk mode, chart and translation checks.
 
 For a dedicated demo site, use the demo build below.
-It simulates checkout for every browser or kiosk that opens this URL. Admin and Super Admin
+It simulates browser checkout and blocks installed kiosks. Admin and Super Admin
 both sign in at `/foodkiosk/admin` with real Food accounts. The server role
 determines which dashboard opens. Bookmarks for `/foodkiosk/super-admin` and
 `/foodkiosk/login` redirect to the shared sign-in. Kitchen staff use
@@ -51,6 +51,12 @@ and simulates checkout entirely in the browser. To switch the same URL back
 to paired checkout, publish the regular build below.
 
 ## Shared browser demo and paired kiosk deployment on the frontend EC2
+
+Use the regular build below for Windows devices. The paired agent requests a
+single-use UPI QR from the Food API and waits for server-confirmed capture.
+The same URL in an ordinary browser uses sample items and simulated payments.
+Keep Razorpay keys and webhook settings exclusively on the backend EC2.
+See the backend repository's deploy/backend/RAZORPAY.md for activation.
 
 Use Node 24, npm and rsync. Run from the deployment account:
 

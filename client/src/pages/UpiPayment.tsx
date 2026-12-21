@@ -43,10 +43,12 @@ export default function UpiPayment(props: Props) {
     let timer: number;
     const poll = async () => {
       if (!live) return;
+      const started = Date.now();
+      let delay = 3500;
       try {
         const result = await window.foodDevice!.payment(
           closing ? "qr-cancel" : "qr-status",
-          { id: qr.id },
+          closing ? { id: qr.id } : { id: qr.id, waitForCapture: true },
         );
         if (!live) return;
         if (result.status === "paid") {
@@ -58,15 +60,17 @@ export default function UpiPayment(props: Props) {
           return;
         }
         setWarning("");
+        // The API returns early on a verified webhook. Pace older APIs and errors.
+        if (!closing) delay = Math.max(150, 3500 - (Date.now() - started));
       } catch {
         if (!live) return;
         setWarning(
           "Checking with Razorpay again. If you paid, please don’t pay twice.",
         );
       }
-      if (live) timer = window.setTimeout(poll, 3500);
+      if (live) timer = window.setTimeout(poll, delay);
     };
-    timer = window.setTimeout(poll, closing ? 0 : 1500);
+    timer = window.setTimeout(poll, closing ? 0 : 200);
     return () => {
       live = false;
       clearTimeout(timer);

@@ -494,6 +494,19 @@ function CartDrawer({
 }
 
 export default function Kiosk() {
+  // Never present a successful simulated order on an installed kiosk.
+  if (!preview && import.meta.env.MODE === "demo") {
+    return (
+      <main role="alert" className="grid min-h-dvh place-content-center gap-4 bg-cream p-8 text-center text-ink">
+        <h1 className="text-4xl font-bold">Ordering unavailable</h1>
+        <p className="text-xl">This kiosk needs the production website. Please contact staff.</p>
+      </main>
+    );
+  }
+  return <KioskFlow />;
+}
+
+function KioskFlow() {
   const [qr,setQr]=useState<UpiQr|null>(()=>preview?null:savedQr());
   const [step, setStep] = useState<Step>(qr?"payment":previewMenu?"menu":"welcome");
   const [language, setLanguage] = useState<Language>(() => {

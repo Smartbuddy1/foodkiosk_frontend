@@ -33,7 +33,7 @@ declare global {
       payment(action: "create", data: OrderInput): Promise<UpiQr>;
       payment(
         action: "qr-status" | "qr-cancel",
-        data: { id: string },
+        data: { id: string; waitForCapture?: boolean },
       ): Promise<QrResult>;
       payment(action: "verify", data: Signature): Promise<{ order: OrderDto }>;
     };

@@ -13,7 +13,7 @@ export function getKioskMode(env: KioskEnvironment) {
   const allowPreview = !nativeKiosk && (env.previewPath || env.demoBuild);
   const previewMenu = allowPreview ? env.menuId || "" : "";
   const previewClient = previewMenu || (!nativeKiosk && env.devClient) || "";
-  const preview = env.demoBuild || !nativeKiosk;
+  const preview = !nativeKiosk;
   const hostedDemo = preview && !previewClient;
   return { hostedDemo, preview, previewClient, previewMenu };
 }
