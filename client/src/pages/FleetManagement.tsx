@@ -1,3 +1,4 @@
+import { DisplayFields, ProductPicker, readDisplay, selection, type Display } from "./ProfileFields";
 import { statusColors } from "./chartData";
 import { appPath } from "../lib/appPath";
 import { useState, type ReactNode } from "react";
@@ -13,12 +14,10 @@ export type Project = {
   createdAt: string;
   _count: { kiosks: number };
 };
-export type Client = {
+export type Client = Display & {
   id: string;
   name: string;
   isActive: boolean;
-  kioskHeading?: string;
-  kioskDescription?: string;
   projects: Project[];
   users: { id: number; name: string; email: string }[];
   _count: { menuItems: number };
@@ -27,6 +26,9 @@ export type Device = {
   id: string;
   name: string;
   number: number;
+  kioskCode?:string;
+  allProducts?:boolean;
+  productIds?:number[];
   restaurantId: string;
   restaurant: { name: string };
   branch?: string;
@@ -39,7 +41,7 @@ export type Device = {
   issue?: string;
   lastSeen?: string;
 };
-export const code = (k: Device) => "KIOSK-" + String(k.number).padStart(2, "0");
+export const code = (k: Device) => k.kioskCode || "KIOSK-" + String(k.number).padStart(2, "0");
 export const date = (s?: string) =>
   s
     ? new Date(s).toLocaleString("en-IN", {
@@ -178,6 +180,7 @@ export function Actions({
     </div>
   );
 }
+type Pairing={kioskCode:string;passcode:string;expiresAt:string};
 export type Editor =
   | { kind: "Client"; record?: Client }
   | { kind: "Project"; record?: Project }
@@ -206,7 +209,7 @@ export function FleetEditor({
   );
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [key, setKey] = useState("");
+  const [key, setKey] = useState<Pairing>();
   const [copied, setCopied] = useState(false);
   const projects =
     clients.find((r) => r.id === owner)?.projects.filter((p) => p.isActive) ||
@@ -237,6 +240,7 @@ export function FleetEditor({
           isActive,
           kioskHeading: f.get("heading"),
           kioskDescription: f.get("description"),
+          ...readDisplay(f),
         };
         const user = {
           id: admin?.id,
@@ -272,14 +276,18 @@ export function FleetEditor({
           name,
           branch: f.get("branch"),
           projectId: f.get("project"),
+          kioskCode: String(f.get("kioskCode")||"").trim()||undefined,
+          ...selection(f),
         };
         if (kiosk) await api("/devices/" + kiosk.id, "PATCH", data);
         else {
-          const result = await api<{ key: string }>("/devices", "POST", {
+          const result = await api<Pairing>("/devices", "POST", {
+            pairByCode:true,
             ...data,
             restaurantId: owner,
           });
-          setKey(result.key);
+          if(!result.passcode) {reload();throw new Error("The kiosk was created on an older server. Update the API, then issue a passcode under Service.")}
+          setKey(result);
           reload();
           return;
         }
@@ -311,25 +319,26 @@ export function FleetEditor({
         <div className="editor-fields">
           {key ? (
             <>
-              <p className="wide">
-                Save this one-time pairing key as KIOSK_KEY in the Windows
-                agent’s kiosk.env file. It cannot be shown again.
-              </p>
-              <code className="wide break-all">{key}</code>
+              <div className="wide pairing-card">
+                <small>Kiosk ID</small><strong>{key.kioskCode}</strong>
+                <small>One-time passcode</small><strong>{key.passcode}</strong>
+                <p>Enter both in Food Kiosk Pilot 1.2.0. Expires {date(key.expiresAt)} IST.</p>
+                <p>Keep this code private. Issue a replacement in Service if needed.</p>
+              </div>
               <button
                 className="secondary-button"
                 type="button"
                 onClick={async () => {
                   try {
-                    await navigator.clipboard.writeText(key);
+                    await navigator.clipboard.writeText(key.kioskCode+"\n"+key.passcode);
                     setCopied(true);
                   } catch {
-                    setError("Select and copy the key manually.");
+                    setError("Select and copy both values manually.");
                   }
                 }}
               >
                 {copied ? <Check /> : <Copy />}
-                {copied ? "Copied" : "Copy key"}
+                {copied ? "Copied" : "Copy details"}
               </button>
             </>
           ) : kind === "Service" && kiosk ? (
@@ -384,9 +393,13 @@ export function FleetEditor({
                   Manage products
                 </a>
               )}
-              <small className="wide">
-                Products and prices are shared across this client’s kiosks.
-              </small>
+              <button className="secondary-button" type="button" disabled={busy} onClick={async()=>{
+                setBusy(true); setError("");
+                try{setKey(await api<Pairing>("/devices/"+kiosk.id+"/passcode","POST",{}))}
+                catch(e){setError((e as Error).message)}
+                finally{setBusy(false)}
+              }}>New setup passcode</button>
+              <small className="wide">This replaces any unused code. Finish all payments and close the previous kiosk for 30 seconds before pairing a replacement.</small>
             </>
           ) : (
             <>
@@ -491,7 +504,12 @@ export function FleetEditor({
                   </label>
                 </>
               )}
+              {kind==="Client" && <DisplayFields value={c}/>}
               {kind === "Kiosk" ? (
+                <>
+                <label>Kiosk ID
+                  <input name="kioskCode" minLength={3} maxLength={32} pattern="[A-Za-z0-9][A-Za-z0-9_\-]{2,31}" placeholder="Automatic ID" defaultValue={kiosk?code(kiosk):""} required={!!kiosk}/>
+                </label>
                 <label>
                   Branch
                   <input
@@ -500,6 +518,10 @@ export function FleetEditor({
                     defaultValue={kiosk?.branch || ""}
                   />
                 </label>
+                {!kiosk&&<small className="wide">A one-time passcode will appear after registration. Leave the ID blank to generate one.</small>}
+                <ProductPicker key={owner} owner={owner} device={kiosk}/>
+                {kiosk && <a className="wide back-link" target="_blank" rel="noopener" href={appPath("preview?previewMenu="+owner+"&kiosk="+kiosk.id)}>Preview saved kiosk</a>}
+                </>
               ) : (
                 <>
                   <label className="wide">

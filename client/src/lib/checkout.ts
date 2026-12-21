@@ -19,7 +19,7 @@ declare global {
     foodDevice?: {
       upiQr?: boolean;
       idleUpdate?(): Promise<boolean | void>;
-      status(): Promise<{ issue: string | null; restaurantId: string }>;
+      status(): Promise<{ issue: string | null; restaurantId: string; kioskId?:string }>;
       payment(
         action: "quote",
         data: OrderInput,

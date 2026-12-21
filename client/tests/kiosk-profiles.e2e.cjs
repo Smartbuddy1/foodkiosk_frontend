@@ -1,0 +1,300 @@
+// Run from the repository root after npm run build. Set FOOD_PLAYWRIGHT to a local Playwright module if needed.
+// The site and device are intercepted fixtures. No gateway or printer is contacted.
+const path = require("node:path"),
+  assert = require("node:assert/strict");
+const { chromium } = require(process.env.FOOD_PLAYWRIGHT || "playwright");
+const { fallbackItems: items, fallbackCategories: categories } = require(
+  path.resolve("client/src/data/fallbackMenu.ts"),
+);
+const user = {
+  id: 5,
+  role: "super_admin",
+  email: "test@example.invalid",
+  name: "QA",
+};
+const brand = {
+  name: "Garden Café",
+  kioskHeading: "Fresh meals",
+  kioskDescription: "Made to order",
+  kioskName: "Counter 3",
+  branch: "North",
+  sessionSeconds: 30,
+  idleTimeoutSeconds: 15,
+  idleMediaMode: "images",
+  logoUrl: "/menu/display/logo",
+  idleImageUrls: ["/menu/display/a", "/menu/display/b"],
+};
+const client = {
+  id: "client1",
+  ...brand,
+  isActive: true,
+  projects: [
+    {
+      id: "project1",
+      name: "Cafe",
+      restaurantId: "client1",
+      isActive: true,
+      _count: { kiosks: 0 },
+    },
+  ],
+  users: [],
+  _count: { menuItems: 8 },
+};
+const url = "http://127.0.0.1:57941/foodkiosk/";
+let p,
+  reg,
+  clientChange,
+  errors = [],
+  menu = [];
+(async () => {
+  const browser = await chromium.launch({
+    channel: "chrome",
+    headless: true,
+    args: ["--disable-gpu", "--disable-background-timer-throttling"],
+  });
+  try {
+    async function open(admin) {
+      p = await browser.newPage({
+        viewport: admin
+          ? { width: 1380, height: 856 }
+          : { width: 1080, height: 1920 },
+        deviceScaleFactor: 0.6,
+      });
+      p.setDefaultTimeout(7000);
+      p.on("pageerror", (e) => errors.push(e.message));
+      if (!admin) await p.clock.install();
+      await p.addInitScript(
+        ({ admin, user }) => {
+          if (admin) {
+            localStorage.setItem("food-kiosk-user", JSON.stringify(user));
+            localStorage.setItem("food-kiosk-token", "local-test");
+          } else
+            window.foodDevice = {
+              upiQr: true,
+              status: async () => ({
+                issue: null,
+                restaurantId: "client1",
+                kioskId: "kiosk1",
+              }),
+            };
+        },
+        { admin, user },
+      );
+      await p.route("**/*", (r) => {
+        const target = r.request().url();
+        if (!target.startsWith(url)) return r.abort();
+        const name = target.slice(url.length).split("?")[0],
+          m = r.request().method();
+        if (!name.startsWith("api/"))
+          return r.fulfill({
+            path: path.resolve(
+              "client/dist",
+              name.includes(".") ? name : "index.html",
+            ),
+          });
+        const api = name.slice(4);
+        if (api.startsWith("menu/display/"))
+          return r.fulfill({
+            path: path.resolve("client/dist/aarya-innovtech-logo.jpeg"),
+          });
+        const data = {
+          health: { ok: true, service: "food-kiosk-api" },
+          "auth/me": { user },
+          "super-admin/restaurants": {
+            restaurants: [client],
+            trend: [],
+            revenue: 0,
+          },
+          devices: {
+            devices: [
+              {
+                id: "kiosk1",
+                restaurantId: "client1",
+                restaurant: { name: "Garden Café" },
+                name: "North",
+                number: 1,
+                kioskCode: "SHOP-1",
+                status: "Online",
+                enabled: true,
+              },
+            ],
+          },
+          "devices/display": brand,
+          "admin/settings": {
+            settings: {
+              restaurantId: "client1",
+              restaurantName: "Garden Café",
+            },
+          },
+          "admin/menu/items": { items },
+          "menu/items": { items: items.slice(0, 2) },
+          "menu/categories": { categories: categories.slice(0, 1), brand },
+        };
+        if (api.startsWith("menu/")) menu.push(target);
+        if (m === "PUT" && api === "devices/display") {
+          clientChange = r.request().postDataJSON();
+          return r.fulfill({ status: 204 });
+        }
+        if (m === "PATCH" && api === "devices/kiosk1") {
+          reg = r.request().postDataJSON();
+          return r.fulfill({ status: 204 });
+        }
+        if (m === "POST" && api === "devices") {
+          reg = r.request().postDataJSON();
+          return r.fulfill({
+            json: {
+              kioskCode: reg.kioskCode,
+              passcode: "1234567890",
+              expiresAt: new Date(Date.now() + 86400000).toISOString(),
+            },
+          });
+        }
+        if (m === "POST" && api === "devices/images") {
+          assert.match(
+            r.request().postDataJSON().image,
+            /^data:image\/webp;base64,/,
+          );
+          return r.fulfill({ json: { url: "/menu/display/new" } });
+        }
+        if (m === "PUT" && api.startsWith("super-admin/restaurants/")) {
+          clientChange = r.request().postDataJSON();
+          return r.fulfill({ json: {} });
+        }
+        return r.fulfill({ json: data[api] || {} });
+      });
+      await p.goto(url + (admin ? "admin#kiosks" : ""));
+    }
+    await open(true);
+    const button = (text) => p.getByRole("button", { name: text, exact: true });
+    await button("Assign Kiosk").click();
+    await p.locator("dialog select").first().selectOption("client1");
+    await p.locator("select[name=project]").selectOption("project1");
+    await p.locator("input[name=name]").fill("Pickup");
+    await p.locator("input[name=kioskCode]").fill("CAFE-12");
+    await p.locator("select[name=productScope]").selectOption("selected");
+    await p.locator(".profile-products input").first().check();
+
+    await button("Register kiosk").click();
+    await p.locator(".pairing-card").waitFor();
+    assert.deepEqual(reg.productIds, [items[0].id]);
+    assert.equal(reg.allProducts, false);
+    assert.equal(reg.pairByCode, true);
+    await button("Done").click();
+    await p.goto(url + "admin#clients");
+    await p.reload();
+    await button("Edit Garden Café").click();
+    await p.locator("input[name=sessionSeconds]").fill("88");
+    await p
+      .locator("input[aria-label='Shop logo']")
+      .setInputFiles(path.resolve("client/dist/aarya-innovtech-logo.jpeg"));
+    await p.waitForFunction(
+      () =>
+        document.querySelector("input[name=logoUrl]")?.value ===
+        "/menu/display/new",
+    );
+    await button("Save changes").click();
+    await p.locator("dialog").waitFor({ state: "hidden" });
+    assert.equal(clientChange.sessionSeconds, 88);
+    assert.equal(clientChange.logoUrl, "/menu/display/new");
+    console.log(
+      "PASS Super Admin registration, assignment, logo upload, idle settings",
+    );
+    await p.close();
+    user.role = "admin";
+    await open(true);
+    await p.getByText("Kiosks", { exact: true }).first().click();
+    await button("Shop branding & inactivity").click();
+    await p.locator("input[name=sessionSeconds]").fill("54");
+    await button("Save changes").click();
+    await p.locator("dialog").waitFor({ state: "hidden" });
+    assert.equal(clientChange.sessionSeconds, 54);
+    await button("Edit kiosk").click();
+    await p.locator("input[name=name]").fill("Dessert station");
+    await p.locator("select[name=productScope]").selectOption("selected");
+    await p.locator(".profile-products input").last().check();
+    await button("Save changes").click();
+    await p.locator("dialog").waitFor({ state: "hidden" });
+    assert.equal(reg.name, "Dessert station");
+    assert.deepEqual(reg.productIds, [items.at(-1).id]);
+    assert.equal(reg.enabled, undefined);
+    await p.close();
+    console.log(
+      "PASS restaurant admin shop profile, inactivity and device products",
+    );
+    await open(false);
+    await p.locator('.kiosk-welcome img[src*="display/logo"]').waitFor();
+    assert.ok(menu.every((s) => s.includes("kioskId=kiosk1")));
+    await p.clock.fastForward(16000);
+    await p.locator('main > button[aria-label="Tap to Order"]').waitFor();
+    await p.locator('main > button[aria-label="Tap to Order"]').click();
+    await p.locator(".kiosk-choice button[lang=en]").click();
+    await p.locator(".kiosk-choice .grid button").first().click();
+    await p.locator(".kiosk-products article").first().waitFor();
+    assert.equal(await p.locator(".kiosk-products article").count(), 2);
+    assert.equal(await p.locator("main > header, .shop-bar").count(), 0);
+    assert.equal(
+      await p.locator(".kiosk-menu").evaluate((el) => el.offsetTop),
+      0,
+    );
+    await p.locator(".kiosk-products article button").first().click();
+    await p.locator(".detail-actions .kiosk-action").click();
+    await p.locator(".menu-cart-summary").waitFor();
+    await p.clock.fastForward(21000);
+    assert.equal(await p.locator(".shop-timeout,dialog[open]").count(), 0);
+    await p.locator(".menu-cart-summary").waitFor();
+    await p.clock.fastForward(11000);
+    await p.locator(".kiosk-welcome").waitFor();
+    await p.locator(".kiosk-welcome button").click();
+    await p.locator(".kiosk-choice button[lang=en]").click();
+    await p.locator(".kiosk-choice .grid button").first().click();
+    await p.locator(".kiosk-products article").first().waitFor();
+    assert.equal(await p.locator(".menu-cart-summary").count(), 0);
+
+    assert.deepEqual(errors, []);
+    console.log(
+      "PASS kiosk-scoped menu, shop identity, slideshow, original menu and inactivity clears cart across background refreshes",
+    );
+    await p.close();
+    p = await browser.newPage({ viewport: { width: 740, height: 830 } });
+    p.setDefaultTimeout(4000);
+    await p.addInitScript(() => {
+      window.pairing = {
+        read: async () => ({
+          printers: ["Test printer"],
+          site: "https://example.org/foodkiosk/",
+          api: "",
+          printer: "Test printer",
+          product: "Food Kiosk Pilot",
+          version: "1.2.0",
+        }),
+        check: async (data) => {
+          window.checked = data;
+          return { enabled: false };
+        },
+        save: async (data) => {
+          window.saved = data;
+          return { saved: true };
+        },
+      };
+    });
+    await p.goto(
+      require("node:url").pathToFileURL(
+        path.resolve("windows-agent/desktop/setup.html"),
+      ).href,
+    );
+    await p.locator("input[name=kioskCode]").fill("COUNTER-01");
+    await p.locator("input[name=passcode]").fill("1234567890");
+    await p.locator("#check").click();
+    assert.equal(await p.evaluate(() => window.checked.passcode), undefined);
+    await p.locator("button[type=submit]").click();
+    assert.equal(await p.evaluate(() => window.saved.kioskCode), "COUNTER-01");
+    console.log(
+      "PASS Windows setup form with mock local printer and pairing bridge",
+    );
+  } catch (e) {
+    console.error(e, errors);
+    process.exitCode = 1;
+  } finally {
+    await browser.close();
+  }
+})();

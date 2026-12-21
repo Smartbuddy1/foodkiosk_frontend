@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Food Kiosk · Device setup</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin:0; background:#f7f6f2; color:#102138; font:16px/1.45 'Segoe UI',sans-serif }
+    main { max-width:700px; margin:auto; padding:30px }
+    header { display:flex; align-items:center; gap:12px; color:#a9390d; font-weight:700 }
+    header b { display:grid; place-items:center; background:#bd420f; color:white; width:40px; height:40px; border-radius:12px; font-size:22px }
+    h1 { font: bold 38px/1.1 Cambria,serif; margin:20px 0 6px }
+    p { color:#49596d; margin:6px 0 18px }
+    form { background:white; border:1px solid #e5e3db; border-radius:18px; padding:24px; box-shadow:0 6px 18px #172b4108 }
+    label { display:block; font-weight:600; margin-bottom:15px }
+    input,select,button { font:inherit; font-weight:400; border:1px solid #b5bec9; border-radius:9px; background:white; padding:11px 13px; width:100%; margin-top:6px; color:inherit }
+    input:focus,select:focus,button:focus-visible { outline:3px solid #eab308 }
+    input[type=checkbox] { margin:0 8px 0 0; width:20px; height:20px; vertical-align:middle; accent-color:#bd420f }
+    small { display:block; font-weight:400; color:#526071; margin-top:5px }
+    footer { display:flex; gap:12px }
+    button { width:auto; font-weight:600; cursor:pointer; padding:13px 18px }
+    button[type=submit] { flex:1; color:white; border-color:#102138; background:#102138 }
+    button:disabled { opacity:.55; cursor:wait }
+    output { display:block; margin:12px 0 0; font-weight:600; color:#156143; overflow-wrap:anywhere }
+    output.error { color:#a32d19 }
+    summary {cursor:pointer;color:#99401a;font-weight:600;padding-bottom:14px}
+    input[name=kioskCode] {text-transform:uppercase}
+    input[name=passcode] {letter-spacing:.12em}
+    @media(max-height:930px){ main{padding:12px 20px} h1{font-size:28px;margin:10px 0} form{padding:16px} label{margin-bottom:9px} input,select{padding:8px 10px} }
+  </style>
+</head>
+<body>
+  <main>
+    <header><b>F</b><span id="product">Food Kiosk</span></header>
+    <h1>Connect this kiosk</h1>
+    <p>Use the addresses supplied by your operator. Register this device in Super Admin → Kiosks → Assign Kiosk.</p>
+    <form autocomplete="off">
+      <label>Kiosk website
+        <input name="site" type="url" placeholder="https://order.example.com/foodkiosk/" required>
+      </label>
+      <label>Food API on the backend EC2
+        <input name="api" type="url" placeholder="https://api.example.com/api">
+        <small>Leave blank when the website proxies /foodkiosk/api to the backend.</small>
+      </label>
+      <label>Kiosk ID
+        <input name="kioskCode" placeholder="KIOSK-01" maxlength="32" autocapitalize="characters">
+      </label>
+      <label>One-time passcode
+        <input name="passcode" type="password" placeholder="10 digits" inputmode="numeric" maxlength="10" autocomplete="new-password">
+        <small>Get both from Super Admin. The passcode expires after 24 hours.</small>
+      </label>
+      <details><summary>Use a legacy pairing key</summary>
+      <label>Pairing key
+        <input name="key" type="password" placeholder="Unique key for this device" autocomplete="new-password">
+        <small>Stored for this Windows account. Never enter an admin password here.</small>
+      </label>
+      </details>
+      <label>Thermal printer
+        <select name="printer" required><option value="">Loading Windows printers…</option></select>
+        <small>Print a Windows test page first. Reopen setup after installing a driver.</small>
+      </label>
+      <label><input type="checkbox" name="startup" checked>Start the kiosk when I sign in to Windows</label>
+      <footer>
+        <button type="button" id="check">Check servers</button>
+        <button type="submit">Pair and start</button>
+      </footer>
+      <output role="status"></output>
+    </form>
+  </main>
+  <script src="setup.js"></script>
+</body>
+</html>

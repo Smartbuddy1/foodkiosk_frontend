@@ -12,6 +12,8 @@ import { estimateTotals, formatRupees } from "../lib/format";
 import UpiPayment from "./UpiPayment";
 import {checkout,recoverPayment,savedQr,clearQr,type UpiQr} from "../lib/checkout";
 import type { CategoryDto } from "@food/shared";
+import { IdleMedia } from "./IdleMedia";
+import type { Display } from "./ProfileFields";
 import { useIdleReset } from "../hooks/useIdleReset";
 import { summarizeCart } from "../lib/summarizeCart";
 import { getKioskMode } from "../lib/kioskMode";
@@ -25,6 +27,8 @@ const { hostedDemo, preview, previewClient, previewMenu } = getKioskMode({
   devClient: import.meta.env.DEV ? import.meta.env.VITE_PREVIEW_CLIENT_ID : undefined,
 });
 
+const previewId = previewMenu ? new URLSearchParams(location.search).get("kiosk") || "" : "";
+const initialScreen = previewMenu && !previewId ? "menu" : "welcome";
 const RECEIPT_SECONDS = 15;
 const languages = {
   English: { code: "en", label: "English" },
@@ -508,7 +512,7 @@ export default function Kiosk() {
 
 function KioskFlow() {
   const [qr,setQr]=useState<UpiQr|null>(()=>preview?null:savedQr());
-  const [step, setStep] = useState<Step>(qr?"payment":previewMenu?"menu":"welcome");
+  const [step, setStep] = useState<Step>(qr?"payment":initialScreen);
   const [language, setLanguage] = useState<Language>(() => {
     const saved = sessionStorage.getItem("food-order-language");
     return (qr || (!preview && sessionStorage.getItem("food-pending-signature"))) && (saved === "Marathi" || saved === "Hindi") ? saved : "English";
@@ -532,8 +536,11 @@ function KioskFlow() {
   const [receiptCountdown, setReceiptCountdown] = useState(RECEIPT_SECONDS);
   const [toast, setToast] = useState("");
 
-  const [brand,setBrand]=useState<{kioskHeading:string|null;kioskDescription:string|null}>();
-  const [device,setDevice]=useState({issue:preview ? null : "Checking kiosk" as string|null,restaurantId:previewClient});
+  const [brand,setBrand]=useState<Display>();
+  const [saver,showSaver]=useState(false);
+  const [failedLogo,setFailedLogo]=useState("");
+  const beginSaver=useCallback(()=>showSaver(true),[]);
+  const [device,setDevice]=useState<{issue:string|null;restaurantId:string;kioskId?:string}>({issue:preview ? null : "Checking kiosk",restaurantId:previewClient,kioskId:previewId});
   const [menuReady,setMenuReady]=useState(hostedDemo);
   const [recovering,setRecovering]=useState(!preview && !!sessionStorage.getItem("food-pending-signature"));
   useEffect(()=>{
@@ -581,7 +588,10 @@ function KioskFlow() {
   const reset = useCallback(() => {
     if (!preview) clearQr();
     setQr(null);
-    setStep(previewMenu ? "menu" : "welcome");
+    showSaver(false);
+    setAddition(null);
+    setToast("");
+    setStep(initialScreen);
     sessionStorage.removeItem("food-order-language");
     setLanguage("English");
     setActiveCategory("all");
@@ -597,7 +607,13 @@ function KioskFlow() {
     setReceiptCountdown(RECEIPT_SECONDS);
   }, []);
 
-  useIdleReset(!processing && !recovering && step !== "payment" && step !== "welcome" && step !== "receipt", 60_000, reset);
+  const safeToReset=!processing && !recovering && !qr && step!=="payment" && step!=="receipt";
+  useIdleReset(safeToReset && step!=="welcome",(brand?.sessionSeconds||60)*1000,reset);
+  const hasMedia=brand?.idleMediaMode==="images" ? !!brand.idleImageUrls?.length :
+    brand?.idleMediaMode==="video" && !!brand.idleVideoUrl;
+  const canShowSaver=!!hasMedia && safeToReset && step==="welcome" && !device.issue && menuReady;
+  useIdleReset(canShowSaver&&!saver,(brand?.idleTimeoutSeconds||60)*1000,beginSaver);
+  useEffect(()=>{ if(!canShowSaver) showSaver(false) },[canShowSaver]);
 
   useEffect(()=>{
     let live=true;
@@ -617,7 +633,8 @@ function KioskFlow() {
     if (hostedDemo) return;
     setMenuReady(false);
     if(!device.restaurantId || device.issue) return;
-    const load=()=>Promise.all([api.categories(device.restaurantId),api.items("?restaurantId="+encodeURIComponent(device.restaurantId))]).then(([c,i])=>{
+    const scope=device.kioskId?"&kioskId="+encodeURIComponent(device.kioskId):"";
+    const load=()=>Promise.all([api.categories(device.restaurantId,scope),api.items("?restaurantId="+encodeURIComponent(device.restaurantId)+scope)]).then(([c,i])=>{
       if(live){
         setBrand(c.brand);
         setCategories(c.categories);
@@ -629,7 +646,17 @@ function KioskFlow() {
     void load();
     const timer=setInterval(load,15000);
     return ()=>{live=false;clearInterval(timer)};
-  },[device.restaurantId,device.issue]);
+  },[device.restaurantId,device.issue,device.kioskId]);
+  // An edit takes effect while shopping. Leave a submitted payment and its receipt intact.
+  useEffect(()=>{
+    if (!menuReady || !safeToReset || step==="welcome") return;
+    const available=new Set(items.filter(item=>item.isAvailable).map(item=>item.id));
+    const next=cart.filter(line=>available.has(line.item.id));
+    if (next.length!==cart.length || (selectedItem && !available.has(selectedItem.id))) {
+      setCart(next);setSelectedItem(null);setCartOpen(false);setStep("menu");
+      setToast("Menu updated. An unavailable product was removed.");
+    }
+  },[items,menuReady,cart,selectedItem,safeToReset,step]);
   const issue=device.issue || (!menuReady ? "Menu unavailable" : "");
   useEffect(() => {
     if (step !== "receipt" || !createdOrder) return;
@@ -740,14 +767,17 @@ function KioskFlow() {
     <main lang={languages[language].code} className="kiosk min-h-dvh bg-cream font-cambria text-ink">
       {recovering && <div role="status" className="fixed inset-0 z-50 grid place-content-center bg-white p-8 text-center text-3xl">{t("Confirming your payment. Your token will appear here.")}</div>}
       {issue && <div role="status" className={"fixed z-40 bg-white text-center text-ink p-5 shadow-kiosk " + (step==="welcome" || step==="receipt" || step==="payment" || processing ? "top-2 right-2 rounded-lg" : "inset-0 grid place-content-center text-4xl")} >{t(preview ? "Loading menu" : "Kiosk offline")} &middot; {t(issue)}</div>}
-      {step==="welcome" && toast && <div className="pointer-events-none fixed left-1/2 top-5 z-50 -translate-x-1/2 rounded-md bg-ink px-5 py-3 text-white shadow-kiosk">{t(toast)}</div>}
+      {(step==="welcome" || step==="menu") && toast && <div className="pointer-events-none fixed left-1/2 top-5 z-50 -translate-x-1/2 rounded-md bg-ink px-5 py-3 text-white shadow-kiosk">{t(toast)}</div>}
 
+      {canShowSaver && saver && brand && <IdleMedia brand={brand} close={()=>showSaver(false)} start={()=>{showSaver(false);setStep("language")}}/>}
       {step === "welcome" && (
         <section className="page-transition kiosk-welcome relative grid min-h-dvh grid-rows-[1fr_auto] items-center bg-ink text-white">
           <img className="absolute inset-0 h-full w-full object-cover opacity-55" src="https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=1800&q=80" alt="" onError={e => {e.currentTarget.hidden=true}} />
           <div className="relative mx-auto w-full max-w-4xl px-6 py-5 text-center">
-            <div className="mx-auto mb-6 flex h-24 w-24 sm:mb-8 sm:h-28 sm:w-28 items-center justify-center rounded-full bg-ember text-4xl sm:text-5xl font-bold shadow-kiosk"><Utensils size={46}/></div>
-            <h1 className="text-5xl font-bold sm:text-7xl md:text-8xl break-words">{brand?.kioskHeading || "Food Kiosk"}</h1>
+            <div className="mx-auto mb-6 flex h-24 w-24 sm:mb-8 sm:h-28 sm:w-28 items-center justify-center rounded-full bg-ember text-4xl sm:text-5xl font-bold shadow-kiosk">{brand?.logoUrl && brand.logoUrl!==failedLogo
+                ? <img className="h-full w-full rounded-full bg-white object-contain p-1" alt="" src={photoUrl(brand.logoUrl)} onError={()=>setFailedLogo(brand.logoUrl||"")}/>
+                : <Utensils size={46}/>}</div>
+            <h1 className="text-5xl font-bold sm:text-7xl md:text-8xl break-words">{brand?.kioskHeading || brand?.name || "Food Kiosk"}</h1>
             {brand?.kioskDescription && <p className="mt-5 text-2xl break-words">{brand.kioskDescription}</p>}
             <button lang="en" className="mt-8 rounded-md bg-bun px-8 py-4 text-2xl sm:mt-12 sm:px-12 sm:py-5 sm:text-3xl font-bold text-ink shadow-kiosk" disabled={!!issue} onClick={() => setStep("language")}>Tap to Order</button>
           </div>

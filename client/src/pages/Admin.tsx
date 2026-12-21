@@ -163,7 +163,7 @@ export default function Admin() {
       {typeof settings?.restaurantId==="string" &&
         <div className="row-head"><h2>Registered kiosks</h2>
         <a className="secondary-button" target="_blank" rel="noopener" href={appPath("display?restaurantId="+encodeURIComponent(settings.restaurantId))}>Open token display</a></div>}
-      <Devices/>
+      <Devices canEdit={scopedSuper||user?.role==="admin"} onRename={name=>setSettings(old=>({...old,restaurantName:name}))}/>
     </>}
       {activeTab === "dashboard" && summary && (
         <section className="space-y-4">

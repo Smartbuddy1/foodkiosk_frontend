@@ -1,0 +1,128 @@
+.food-admin .profile-logo,
+.food-admin .profile-actions,
+.food-admin .profile-count,
+.food-admin .profile-slides {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.food-admin .profile-logo img {
+  height: 72px;
+  max-width: 150px;
+  object-fit: contain;
+  border-radius: 12px;
+}
+.food-admin .profile-section {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.food-admin .profile-actions {
+  margin: 12px 0 20px;
+}
+.food-admin .profile-section small,
+.food-admin .profile-logo small {
+  display: block;
+  color: #59667c;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.food-admin .profile-count {
+  font-size: 14px;
+}
+.food-admin .profile-count b {
+  margin-right: auto;
+}
+.food-admin .profile-count button {
+  color: #9f360b;
+  font-weight: bold;
+}
+.food-admin .profile-products {
+  overflow-y: auto;
+  max-height: 245px;
+  overscroll-behavior: contain;
+}
+.food-admin .profile-products label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  padding: 12px 3px;
+  cursor: pointer;
+}
+.food-admin .profile-products label b {
+  margin-left: auto;
+}
+.food-admin .profile-products input {
+  width: 21px;
+  height: 21px;
+  accent-color: #b9420f;
+}
+.food-admin .editor-fields .image-upload {
+  position: relative;
+  display: inline-flex;
+  gap: 9px;
+  align-items: center;
+  border: 1px dashed #ab470f;
+  border-radius: 10px;
+  padding: 11px 15px;
+  color: #923c0e;
+  overflow: hidden;
+  cursor: pointer;
+}
+.food-admin .editor-fields .image-upload:focus-within {
+  outline: 3px solid #eab308;
+}
+.food-admin .editor-fields .image-upload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.food-admin .profile-slides div {
+  position: relative;
+  margin-bottom: 10px;
+}
+.food-admin .profile-slides img {
+  width: 105px;
+  height: 100px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+.food-admin .profile-slides button {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  background: white;
+  padding: 5px;
+  border-radius: 50%;
+}
+.food-admin .profile-slides button + button {
+  top: auto;
+  bottom: 5px;
+  left: 5px;
+  right: auto;
+}
+.food-admin .pairing-card {
+  padding: 24px;
+  display: grid;
+  gap: 8px;
+  background: #fff7e7;
+  border-radius: 16px;
+}
+.food-admin .pairing-card strong {
+  font-size: clamp(21px, 5vw, 32px);
+  letter-spacing: 0.08em;
+  overflow-wrap: anywhere;
+}
+.food-admin .pairing-card small {
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #883408;
+}
+.food-admin .pairing-card p {
+  margin: 0;
+}

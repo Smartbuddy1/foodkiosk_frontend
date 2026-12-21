@@ -147,14 +147,37 @@ http://localhost:5173 and the local API to http://localhost:4000/api.
 
 ## Project management
 
-Deploy the Food API through migration `202612160004_projects` before this UI.
+Deploy the Food API through migration `202612210001_kiosk_profiles` before this UI.
 Sign in at `/foodkiosk/admin`. The server determines the account role.
 
 1. Create the client login in Clients. Set the welcome heading and description for the paired kiosk.
-2. Assign a project to that client in Projects. In Kiosks choose Assign Kiosk, select the client and active project, and save the one-time device key privately.
+2. Assign a project to that client in Projects. In Kiosks choose Assign Kiosk, select the client and active project, then set the kiosk name and optional ID. Save the kiosk ID and one-time setup passcode privately.
 3. Open Clients, click the restaurant name and select Products to edit the shared catalog. Client admins can manage the same prices and photos under Products.
 4. Open Service to see the selected machine's status, request an update check or disable it.
 5. Use Report or Analytics to apply client, machine and date filters. The financial year starts in April. Use the browser's Save as PDF option for PDF export.
+
+## Kiosk 1.2.0
+
+- Super Admin can edit the client logo, heading and description in Clients.
+  A client admin can also use Kiosks > Shop branding & inactivity.
+  The existing welcome icon and heading show the logo and heading, with the
+  shop name used when the heading is blank. Customer pages keep the existing layout.
+- Set a 30 to 600 second timeout for unattended shopping. A session resets
+  automatically while payment and the 15-second receipt keep independent timers.
+  The optional screensaver is off by default. Select up to ten public slides
+  or a direct HTTPS video and choose a 15 to 600 second welcome delay.
+- In Kiosks > Edit kiosk, set the name, branch, and all or selected products.
+  Products manages shared prices, photos and stock. Only the selected items
+  show on that device. An empty selection hides all products. Use Preview saved
+  kiosk for a simulated browser session. Super Admin controls the ID and project.
+- Install 1.2.0 before using restricted menus. Existing pilot profiles survive
+  an upgrade under the same Windows account. Use Service > New setup passcode
+  for lost credentials. Codes expire in 24 hours. Replacement requires a
+  stopped kiosk for 30 seconds and no pending payments or unprinted tickets.
+- The Windows agent source is in windows-agent. On the Windows build machine,
+  run npm ci --include=dev there, then node --test desktop/*.test.cjs.
+  The pilot build script takes -MakeNSIS with the path to makensis.exe.
+  The unsigned pilot and signed production build use separate app identities.
 
 On a Windows pilot, **Kiosks > Service > Check website update** requests a
 refresh of the deployed web app. The kiosk checks for requests every 30

@@ -1,0 +1,231 @@
+const { app, BrowserWindow, ipcMain } = require("electron");
+const { execFile } = require("node:child_process");
+const { promisify } = require("node:util");
+const fs = require("node:fs");
+const path = require("node:path");
+const {startUpdates}=require("./updates.cjs");
+require("dotenv").config({path:app.isPackaged?path.join(app.getPath("userData"),"kiosk.env"):path.join(__dirname,"../.env")});
+const run = promisify(execFile);
+let ui, api, printer, key;
+let state = { issue: "Checking kiosk", restaurantId: "" };
+let kiosk;
+let updater;
+let refreshRequested = false;
+const build = require("./package.json");
+const agentVersion = build.version + (build.pilot ? "-pilot" : "");
+let printInProgress=false;
+async function post(route, data) {
+  const response = await fetch(api + route, {
+    method: "POST",
+    redirect: "error",
+    headers: { "x-kiosk-key": key || "", "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!response.ok)
+    throw new Error((await response.json()).message || "Server unavailable");
+  return response.status === 204 ? null : response.json();
+}
+async function printerReady() {
+  if (!printer) return false;
+  // Windows spooler reports USB and network printer status through Win32_Printer.
+  const { stdout } = await run(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      "$p=Get-CimInstance Win32_Printer | Where-Object Name -eq $env:KIOSK_PRINTER_NAME; if($p -and !$p.WorkOffline -and $p.PrinterStatus -in 3,4,5 -and $p.DetectedErrorState -notin 4,6,7,8,9,10,11){'ready'}",
+    ],
+    { windowsHide: true, timeout: 5000, env: { ...process.env, KIOSK_PRINTER_NAME: printer } },
+  );
+  return stdout.trim() === "ready";
+}
+function receiptText(value) {
+  return String(value || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+async function print(ticket) {
+  const receipt = new BrowserWindow({
+    show: false,
+    webPreferences: { sandbox: true },
+  });
+  try {
+    await receipt.loadURL(
+      "data:text/html;charset=utf-8," +
+        encodeURIComponent(
+          "<style>@page{margin:2mm}body{text-align:center;font:18px sans-serif}h1{font-size:52px;margin:5mm}</style>" + receiptText(ticket.shopName || "Food Kiosk") + "<br>" + receiptText(ticket.kioskName) + "<h1>#" +
+            Number(ticket.tokenNumber) +
+            "</h1>Order " +
+            Number(ticket.id) +
+            "<p>Paid INR " +
+            Number(ticket.total).toFixed(2) +
+            "</p>",
+        ),
+    );
+    await new Promise((resolve, reject) =>
+      receipt.webContents.print(
+        { silent: true, deviceName: printer, usePrinterDefaultPageSize: true },
+        (ok, reason) => (ok ? resolve() : reject(new Error(reason))),
+      ),
+    );
+  } finally {
+    receipt.destroy();
+  }
+}
+async function tick() {
+  try {
+    if (!key) throw new Error("Pair this kiosk in Super Admin");
+    const [ready, online] = await Promise.all([
+      printerReady().catch(() => false),
+      fetch(api + "/health", {
+        method: "HEAD",
+        signal: AbortSignal.timeout(4000),
+      })
+        .then((r) => r.ok)
+        .catch(() => false),
+    ]);
+    const issue = !online
+      ? "Internet offline"
+      : !ready
+        ? "Printer issue"
+        : null;
+    const { restaurantId, kioskId, shopName, kioskName, ticket, checkForUpdate } = await post("/devices/heartbeat", {
+      issue, agentVersion, updateStatus:updater.status(),
+    });
+    state = { restaurantId, kioskId, issue };
+    if (checkForUpdate) {
+      refreshRequested = true;
+      void updater.check?.();
+    }
+    if (ticket) {
+      printInProgress=true;
+      const journal = path.join(
+        app.getPath("userData"),
+        "printed-" + ticket.id,
+      );
+      if (!fs.existsSync(journal)) {
+        try {
+          await print({ ...ticket, shopName, kioskName });
+        } catch (error) {
+          state.issue = "Printer issue";
+          await post("/devices/heartbeat", { issue: state.issue });
+          throw error;
+        }
+        fs.writeFileSync(journal, "submitted");
+      }
+      await post("/devices/printed/" + ticket.id, {});
+      fs.unlinkSync(journal);
+    }
+  } catch (error) {
+    state = {
+      ...state,
+      issue:
+        state.issue === "Printer issue"
+          ? state.issue
+          : key
+            ? "Kiosk offline"
+            : "Kiosk pairing required",
+    };
+  }
+  printInProgress=false;
+  setTimeout(tick, 4000);
+}
+if (!app.requestSingleInstanceLock()) app.quit();
+else
+  app.whenReady().then(async () => {
+    const device = app.isPackaged ? require("./setup.cjs").loadProfile(app) : {
+      site: process.env.KIOSK_UI_URL || "http://localhost:5173",
+      api: process.env.KIOSK_API_URL || "http://localhost:4000/api",
+      printer: process.env.KIOSK_PRINTER_NAME, key: process.env.KIOSK_KEY,
+    };
+    if (!device) return;
+    ui = new URL(device.site);
+    api = device.api.replace(/\/+$/, "");
+    printer = device.printer;
+    key = device.key;
+    if (app.isPackaged) {
+      if (ui.protocol !== "https:" || new URL(api).protocol !== "https:") {
+        require("electron").dialog.showErrorBox("Food kiosk setup required","Use HTTPS for the kiosk website and Food API.");
+        app.quit(); return;
+      }
+      app.setLoginItemSettings({ openAtLogin: device.startup, ...(build.pilot ? { name: "Food Kiosk Pilot" } : {}) });
+    }
+    updater=startUpdates(app);
+    kiosk = new BrowserWindow({
+      width: 1080,
+      height: 1920,
+      kiosk: !process.argv.includes("--windowed"),
+      autoHideMenuBar: true,
+      webPreferences: {
+        preload: path.join(__dirname, "preload.cjs"),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        devTools: !app.isPackaged,
+      },
+    });
+    const uiDirectory = ui.pathname.replace(/\/$/, "");
+    function isKioskPage(address) {
+      const page = new URL(address);
+      return page.origin === ui.origin &&
+        [uiDirectory, uiDirectory + "/", uiDirectory + "/index.html"].includes(page.pathname);
+    }
+    kiosk.webContents.on("will-navigate", (event, url) => {
+      if (!isKioskPage(url)) event.preventDefault();
+    });
+    kiosk.webContents.on("will-redirect", (event, url) => {
+      if (!isKioskPage(url)) event.preventDefault();
+    });
+    kiosk.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    function trusted(event) {
+      if (
+        event.sender !== kiosk.webContents ||
+        event.senderFrame !== kiosk.webContents.mainFrame ||
+        !isKioskPage(event.senderFrame.url)
+      )
+        throw new Error("Unknown kiosk window");
+    }
+    ipcMain.handle("device:idle-update",(event)=>{
+      trusted(event);
+      if (printInProgress || !state.restaurantId) return false;
+      if (!state.issue) updater.installWhenIdle();
+      const requested = refreshRequested;
+      refreshRequested = false;
+      return requested;
+    });
+    ipcMain.handle("device:status", (event) => {
+      trusted(event);
+      return state;
+    });
+    ipcMain.handle("device:payment", async (event, action, data) => {
+      trusted(event);
+      if (!["create", "verify", "quote", "qr-status", "qr-cancel"].includes(action))
+        throw new Error("Unknown payment operation");
+      if (
+        action === "create" &&
+        (state.issue ||
+          !(await printerReady()) ||
+          !(
+            await fetch(api + "/health", {
+              method: "HEAD",
+              signal: AbortSignal.timeout(4000),
+            })
+          ).ok)
+      )
+        throw new Error(state.issue || "Printer issue");
+      return post("/payments/" + action, data);
+    });
+    tick();
+    const load = () =>
+      kiosk.loadURL(ui.href).catch(async () => {
+        await kiosk.loadURL(
+          "data:text/html," +
+            encodeURIComponent(
+              "<meta name=viewport content='width=device-width'><body style='font:32px system-ui;display:grid;place-content:center;height:90vh;text-align:center'><h1>Food Kiosk</h1><p>Kiosk offline. Reconnecting?</p>",
+            ),
+        );
+        setTimeout(load, 3000);
+      });
+    load();
+  });
+app.on("window-all-closed", () => app.quit());

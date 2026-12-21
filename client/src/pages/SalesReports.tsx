@@ -48,7 +48,7 @@ const labels = {
 const money = ["Gross", "Total", "Tax", "Subtotal", "Discount", "Packaging"];
 function cell(key: string, value: Row[string]) {
   if (key === "Machine" && value)
-    return "KIOSK-" + String(value).padStart(2, "0");
+    return typeof value==="string" ? value : "KIOSK-" + String(value).padStart(2, "0");
   return money.includes(key)
     ? formatRupees(Number(value))
     : String(value ?? "—");
@@ -344,7 +344,7 @@ export default function SalesReports({
         });
       case "Kiosk":
         return row.Machine
-          ? "KIOSK-" + String(row.Machine).padStart(2, "0")
+          ? cell("Machine",row.Machine)
           : row.Kiosk;
       case "Service":
         return row.Items || "Food order";

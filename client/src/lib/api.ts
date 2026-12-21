@@ -21,7 +21,7 @@ export const SOCKET_URL = configuredOrigin || import.meta.env.VITE_SOCKET_URL ||
 export const SOCKET_PATH = useSiteProxy && !import.meta.env.VITE_SOCKET_URL ? appPath("socket.io") : "/socket.io";
 
 export function photoUrl(src: string) {
-  return src.startsWith("/menu/photos/") ? API_URL + src : src;
+  return src.startsWith("/menu/photos/") || src.startsWith("/menu/display/") ? API_URL + src : src;
 }
 
 async function verifyFoodService() {
@@ -101,7 +101,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
 export const api = {
   health: () => request<{ ok: boolean }>("/health"),
-  categories: (id:string) => request<{ categories: CategoryDto[]; brand?:{kioskHeading:string|null;kioskDescription:string|null} }>("/menu/categories?restaurantId="+encodeURIComponent(id)),
+  categories: (id:string,kiosk="") => request<{ categories: CategoryDto[]; brand?:import("../pages/ProfileFields").Display }>("/menu/categories?restaurantId="+encodeURIComponent(id)+kiosk),
   items: (params = "") => request<{ items: MenuItemDto[] }>(`/menu/items${params}`),
   readyTokens: () =>
     request<{ tokens: Array<{ id: number; tokenNumber: number; status: OrderStatus; updatedAt: string }> }>(

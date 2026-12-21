@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-const events = ["pointerdown", "keydown", "touchstart", "mousemove"];
+const events = ["pointerdown", "keydown", "touchstart", "mousemove", "input", "wheel"];
 
 export function useIdleReset(active: boolean, timeoutMs: number, onIdle: () => void) {
   useEffect(() => {
