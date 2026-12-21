@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, LoaderCircle, ScanLine, ShieldCheck } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import type { OrderDto } from "@food/shared";
-import type { UpiQr } from "../lib/checkout";
+import { markSubmitted, type UpiQr } from "../lib/checkout";
+import { openDesktopQr } from "../lib/desktopQr";
 import { formatRupees } from "../lib/format";
 import "./upi.css";
 
@@ -21,6 +22,7 @@ export default function UpiPayment(props: Props) {
   callbacks.current = props;
   const [now, setNow] = useState(Date.now);
   const [closing, setClosing] = useState(false);
+  const [submitted, setSubmitted] = useState(!!qr?.submitted);
   const [warning, setWarning] = useState("");
   const [imageError, setImageError] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -77,6 +79,18 @@ export default function UpiPayment(props: Props) {
     };
   }, [qr, preview, closing]);
 
+  const waiting = closing || !seconds || submitted;
+  useEffect(() => {
+    if (preview || !qr?.checkoutKeyId || waiting) return;
+    const controller = new AbortController();
+    void openDesktopQr(qr, controller.signal, () => {
+      setSubmitted(true);
+      markSubmitted(qr);
+    }, () => setClosing(true)).catch(() => {
+      if (!controller.signal.aborted) setImageError(true);
+    });
+    return () => controller.abort();
+  }, [qr, preview, waiting, retry]);
   if (!qr)
     return (
       <section className="upi-screen">
@@ -86,7 +100,6 @@ export default function UpiPayment(props: Props) {
         </div>
       </section>
     );
-  const waiting = closing || !seconds;
   return (
     <section className="upi-screen">
       <div className="upi-card">
@@ -125,6 +138,11 @@ export default function UpiPayment(props: Props) {
               >
                 {t("Reload QR image")}
               </button>
+            ) : qr.checkoutKeyId ? (
+              <div role="status">
+                <LoaderCircle className="animate-spin mx-auto text-ember" size={40} />
+                <p>{t("Generating UPI QR…")}</p>
+              </div>
             ) : (
               <img
                 key={retry}

@@ -1,6 +1,6 @@
 import type { OrderDto } from "@food/shared";
 import type { OrderInput } from "./api";
-type Signature = {
+export type Signature = {
   razorpay_order_id: string;
   razorpay_payment_id: string;
   razorpay_signature: string;
@@ -8,7 +8,9 @@ type Signature = {
 export type UpiQr = {
   id: string;
   amount: number;
-  imageUrl: string;
+  imageUrl?: string;
+  checkoutKeyId?: string;
+  submitted?: boolean;
   expiresAt: number;
 };
 export type QrResult =
@@ -30,7 +32,7 @@ declare global {
         packagingCharge: number;
         total: number;
       }>;
-      payment(action: "create", data: OrderInput): Promise<UpiQr>;
+      payment(action: "create", data: OrderInput & { checkoutQr: true }): Promise<UpiQr>;
       payment(
         action: "qr-status" | "qr-cancel",
         data: { id: string; waitForCapture?: boolean },
@@ -50,6 +52,13 @@ export function savedQr(): UpiQr | null {
   }
   return null;
 }
+export function markSubmitted(qr: UpiQr) {
+  try {
+    sessionStorage.setItem(key, JSON.stringify({ ...qr, submitted: true }));
+  } catch {
+    // Storage failure must not prevent server verification of the callback.
+  }
+}
 export function clearQr() {
   sessionStorage.removeItem(key);
 }
@@ -57,8 +66,8 @@ export async function checkout(input: OrderInput) {
   if (!window.foodDevice) throw new Error("Kiosk connection unavailable");
   if (!window.foodDevice.upiQr)
     throw new Error("Update the kiosk agent to enable UPI QR payments");
-  const payment = await window.foodDevice.payment("create", input);
-  if (!payment.imageUrl || !payment.expiresAt)
+  const payment = await window.foodDevice.payment("create", { ...input, checkoutQr: true });
+  if ((!payment.imageUrl && !payment.checkoutKeyId) || !payment.expiresAt)
     throw new Error("Please update the payment service");
   sessionStorage.setItem(key, JSON.stringify(payment));
   return payment;
