@@ -9,9 +9,8 @@ import {
   PcCase,
   CreditCard,
   Activity,
-  TriangleAlert,
   Download,
-  Bell,
+  ChevronDown,
   Store,
   ClipboardList,
   Receipt,
@@ -26,7 +25,6 @@ const icons: Record<string, typeof Store> = {
   Projects: Network,
   Kiosks: PcCase,
   Report: CreditCard,
-  Alerts: TriangleAlert,
   "Kiosk Updates": Download,
   Products: Utensils,
   Orders: Receipt,
@@ -37,14 +35,14 @@ export default function AdminShell({
   title,
   pages,
   current,
-  alerts,
+  fleet = false,
   onPage,
   children,
 }: {
   title: string;
   pages: string[];
   current: string;
-  alerts?: number;
+  fleet?: boolean;
   onPage: (page: string) => void;
   children: ReactNode;
 }) {
@@ -74,7 +72,6 @@ export default function AdminShell({
     Kiosks: "Kiosk Management",
     Analytics: "Graphical Analytics",
   };
-  const fleet = alerts !== undefined;
   return (
     <div className={"food-admin" + (fleet ? " fleet" : "")}>
       <header className="topbar admin-topbar">
@@ -103,20 +100,6 @@ export default function AdminShell({
           >
             <Menu />
           </button>
-          {fleet && (
-            <button
-              className="notify"
-              aria-label={"Alerts, " + alerts}
-              onClick={() => {
-                onPage("Alerts");
-                setOpen(false);
-                setProfile(false);
-              }}
-            >
-              <Bell size={26} />
-              {!!alerts && <span>{alerts}</span>}
-            </button>
-          )}
           <div className="profile-menu-container">
             <button
               className="profile-avatar-button"
@@ -131,7 +114,7 @@ export default function AdminShell({
               <span className="profile-name">
                 {fleet ? "Super Admin" : account?.name}
               </span>
-              <Activity size={16} />
+              <ChevronDown size={16} />
             </button>
             {profile && (
               <div className="profile-dropdown-menu">

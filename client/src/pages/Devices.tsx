@@ -47,12 +47,12 @@ export default function Devices() {
             d.branch || "Unassigned Branch",
             <span>
               <Status text={d.status} />
-              {d.status !== "Disabled" && <small>{d.issue}</small>}
+              {d.status !== "Disabled" && d.issue !== d.status && <small>{d.issue}</small>}
             </span>,
             date(d.lastSeen),
             <span>
               {d.agentVersion || "—"}
-              <small>{d.updateStatus}</small>
+              <small>{d.agentVersion?.endsWith("-pilot") && d.updateStatus==="Development" ? "Pilot · Website updates only" : d.updateStatus}</small>
             </span>,
           ],
         }))}

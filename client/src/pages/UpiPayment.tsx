@@ -90,7 +90,7 @@ export default function UpiPayment(props: Props) {
           <ScanLine size={26} />
           {t("UPI Payment")}
         </div>
-        <h1>{preview ? "Demo payment" : t(waiting ? "Checking payment" : "Scan & pay")}</h1>
+        <h1>{preview ? t("Demo payment") : t(waiting ? "Checking payment" : "Scan & pay")}</h1>
         <strong className="upi-amount">{formatRupees(qr.amount / 100)}</strong>
         {waiting ? (
           <div className="upi-frame" role="status">
@@ -109,7 +109,7 @@ export default function UpiPayment(props: Props) {
                 size={360}
                 level="M"
                 marginSize={4}
-                title="Demo QR, no payment"
+                title={t("Demo QR, no payment")}
               />
             ) : imageError ? (
               <button
@@ -125,7 +125,7 @@ export default function UpiPayment(props: Props) {
               <img
                 key={retry}
                 src={qr.imageUrl}
-                alt="Scan this QR code with your UPI app"
+                alt={t("Scan this QR code with your UPI app")}
                 onError={() => setImageError(true)}
                 referrerPolicy="no-referrer"
               />
@@ -142,9 +142,9 @@ export default function UpiPayment(props: Props) {
         )}
         {preview ? (
           <>
-            <p>Demo QR · No money will be charged</p>
+            <p>{t("Demo QR · No money will be charged")}</p>
             <button className="upi-demo" onClick={props.onDemo}>
-              Simulate test payment
+              {t("Simulate test payment")}
             </button>
           </>
         ) : (
@@ -158,7 +158,7 @@ export default function UpiPayment(props: Props) {
             </p>
             <span className="upi-provider">
               <ShieldCheck size={19} />
-              Powered by Razorpay
+              {t("Powered by Razorpay")}
             </span>
           </>
         )}

@@ -1,7 +1,5 @@
 import { useState, useEffect } from "react";
 import {
-  Area,
-  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
@@ -14,6 +12,7 @@ import { Download, Filter, CreditCard } from "lucide-react";
 import { request, getStoredToken } from "../lib/api";
 import { formatRupees } from "../lib/format";
 import "./sales.css";
+import { indiaDay as day, axisMoney, series } from "./chartData";
 import { Toolbar, api, code, type Device } from "./FleetManagement";
 
 type Named = { id: string; name: string };
@@ -33,6 +32,7 @@ type Data = {
   rows: Row[];
   count: number;
   pageSize: number;
+  asOf?: string;
   interval?: "day" | "month";
   trend: Point[];
   methods: Point[];
@@ -107,83 +107,40 @@ function exportRows(rows: Row[], title: string, print: boolean) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
 function chart(title: string, data: Point[], color: string, qty = false) {
+  const maximum = Math.max(1, ...data.map((point) => point.value));
   return (
     <section className="module-card">
-      <div className="dashboard-card-header">
-        <h2>{title}</h2>
-      </div>
+      <h2>{title}</h2>
       {!data.length ? (
         <p className="empty-note">No paid orders for this selection.</p>
       ) : (
-        <div style={{ height: 260 }}>
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data}>
-              <CartesianGrid vertical={false} strokeDasharray="3 3" />
-              <XAxis
-                dataKey="name"
-                fontSize={11}
-                tickFormatter={(s) =>
-                  s.length > 18 ? s.slice(0, 17) + "…" : s
-                }
-              />
-              <YAxis width={68} fontSize={12} />
-              <Tooltip
-                formatter={(v) => (qty ? Number(v) : formatRupees(Number(v)))}
-              />
-              <Bar
-                name={qty ? "Units" : "Sales"}
-                dataKey="value"
-                fill={color}
-                radius={[5, 5, 0, 0]}
-                maxBarSize={56}
-              />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+        <ol className="sales-ranking">
+          {data.map(({ name, value }, i) => (
+            <li key={name + i}>
+              <span>{name}</span>
+              <strong>
+                {qty
+                  ? value.toLocaleString("en-IN") +
+                    (value === 1 ? " unit" : " units")
+                  : formatRupees(value)}
+              </strong>
+              <div aria-hidden="true">
+                <div
+                  style={{
+                    width: (100 * value) / maximum + "%",
+                    background: color,
+                  }}
+                />
+              </div>
+            </li>
+          ))}
+        </ol>
       )}
     </section>
   );
 }
-function day(ago = 0) {
-  return new Date(Date.now() + 19800000 - ago * 86400000)
-    .toISOString()
-    .slice(0, 10);
-}
 const fyLabel = (y: number) => "FY " + y + "–" + (y + 1);
 
-function series(
-  data: Point[],
-  from: string,
-  to: string,
-  interval: Data["interval"],
-) {
-  const start = Date.parse(from),
-    end = Date.parse(to);
-  const monthly = interval
-    ? interval === "month"
-    : end - start >= 62 * 86400000;
-  const showYear =
-    monthly &&
-    from.slice(0, 4) !== to.slice(0, 4) &&
-    from.slice(5, 7) === to.slice(5, 7);
-  const values = new Map(data.map((p) => [p.name, p.value]));
-  const points = new Map<string, Point>();
-  for (let t = start; t <= end; t += 86400000) {
-    const d = new Date(t),
-      key = d.toISOString().slice(0, monthly ? 7 : 10);
-    if (!points.has(key))
-      points.set(key, {
-        name: d.toLocaleDateString("en-IN", {
-          month: "short",
-          day: monthly ? undefined : "numeric",
-          year: showYear ? "2-digit" : undefined,
-          timeZone: "UTC",
-        }),
-        value: values.get(key) || 0,
-      });
-  }
-  return [...points.values()];
-}
 function reportDate(value: string) {
   return new Date(value + "T00:00:00+05:30").toLocaleDateString("en-IN", {
     day: "numeric",
@@ -192,87 +149,55 @@ function reportDate(value: string) {
     timeZone: "Asia/Kolkata",
   });
 }
-function RevenueCharts({
+function RevenueChart({
   points,
-  total,
-  annual,
+  monthly,
 }: {
   points: Point[];
-  total: number;
-  annual: boolean;
+  monthly: boolean;
 }) {
-  const axes = (
-    <>
-      <CartesianGrid vertical={false} strokeDasharray="4 4" stroke="#dbe5f2" />
-      <XAxis
-        dataKey="name"
-        stroke="#64748b"
-        minTickGap={12}
-        interval="preserveStartEnd"
-      />
-      <YAxis
-        width={62}
-        stroke="#64748b"
-        tickFormatter={(v) =>
-          "₹" + Number(v).toLocaleString("en-IN", { notation: "compact" })
-        }
-      />
-      <Tooltip formatter={(v) => formatRupees(Number(v))} />
-    </>
-  );
   return (
-    <>
-      <section className="module-card revenue-chart">
-        <h2>{annual ? "Yearly " : ""}Transaction Revenue (₹)</h2>
-        <div className="chart-total">
-          Total Amount <b>{formatRupees(total)}</b>
-        </div>
-        <div className="monthly-plot">
-          <ResponsiveContainer>
-            <BarChart data={points}>
-              {axes}
-              <Bar
-                dataKey="value"
-                name="Revenue"
-                maxBarSize={32}
-                radius={[6, 6, 0, 0]}
-                fill="#10b981"
-              />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-        <p>Paid amount (Rs.)</p>
-      </section>
-      <section className="module-card revenue-chart">
-        <h2>Food Kiosk Performance &amp; Revenue Trend</h2>
-        <div className="trend-plot">
-          <ResponsiveContainer>
-            <AreaChart data={points} margin={{ right: 24, top: 18 }}>
-              <defs>
-                <linearGradient id="revenue" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#10b981" stopOpacity=".35" />
-                  <stop offset="100%" stopColor="#10b981" stopOpacity=".01" />
-                </linearGradient>
-              </defs>
-              {axes}
-              <Area
-                type="monotone"
-                name="Revenue"
-                dataKey="value"
-                fill="url(#revenue)"
-                stroke="#059669"
-                strokeWidth={4}
-                dot={
-                  points.length > 20
-                    ? false
-                    : { r: 4, strokeWidth: 3, fill: "white" }
-                }
-              />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-      </section>
-    </>
+    <section className="module-card revenue-chart">
+      <h2>{monthly ? "Monthly" : "Daily"} paid revenue</h2>
+      <div className="monthly-plot">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart
+            data={points}
+            margin={{ top: 10, right: 12, bottom: 0, left: 0 }}
+          >
+            <CartesianGrid
+              vertical={false}
+              strokeDasharray="4 4"
+              stroke="#dbe5f2"
+            />
+            <XAxis
+              dataKey="name"
+              stroke="#64748b"
+              minTickGap={10}
+              interval="preserveStartEnd"
+              tickLine={false}
+              tickMargin={8}
+            />
+            <YAxis
+              width={62}
+              stroke="#64748b"
+              tickFormatter={axisMoney}
+              axisLine={false}
+              tickLine={false}
+            />
+            <Tooltip formatter={(v) => formatRupees(Number(v))} />
+            <Bar
+              dataKey="value"
+              name="Revenue"
+              maxBarSize={44}
+              radius={[5, 5, 0, 0]}
+              fill="#059669"
+              isAnimationActive={false}
+            />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </section>
   );
 }
 export default function SalesReports({
@@ -706,18 +631,22 @@ export default function SalesReports({
                 </div>
               </>
             )}
-            <div>
-              <small>Discounts</small>
-              <strong>{formatRupees(s.discount)}</strong>
-            </div>
-            <div>
-              <small>Tax</small>
-              <strong>{formatRupees(s.tax)}</strong>
-            </div>
-            <div>
-              <small>Packaging</small>
-              <strong>{formatRupees(s.packaging)}</strong>
-            </div>
+            {tab !== "dishes" && (
+              <>
+                <div>
+                  <small>Discounts</small>
+                  <strong>{formatRupees(s.discount)}</strong>
+                </div>
+                <div>
+                  <small>Tax</small>
+                  <strong>{formatRupees(s.tax)}</strong>
+                </div>
+                <div>
+                  <small>Packaging</small>
+                  <strong>{formatRupees(s.packaging)}</strong>
+                </div>
+              </>
+            )}
           </div>
           {analytics && !s.orders ? (
             <section className="module-card empty-note">
@@ -727,13 +656,19 @@ export default function SalesReports({
           ) : analytics ? (
             tab === "transactions" ? (
               <>
-                <RevenueCharts
-                  points={series(data.trend, from, to, data.interval)}
-                  total={s.revenue}
-                  annual={filter.range !== "custom"}
+                <RevenueChart
+                  points={series(
+                    data.trend,
+                    from,
+                    to,
+                    data.interval,
+                    data.asOf,
+                  )}
+                  monthly={data.interval === "month"}
                 />
                 <div className="food-charts">
-                  {chart("Payment breakdown", data.methods, "#059669")}
+                  {data.methods.length > 1 &&
+                    chart("Payment breakdown", data.methods, "#059669")}
                   {chart("Top kiosks by collections", data.fleet, "#0891b2")}
                 </div>
               </>

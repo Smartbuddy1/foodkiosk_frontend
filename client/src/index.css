@@ -56,6 +56,8 @@ button {
 
 .kiosk {
   overflow-wrap: anywhere;
+  /* Keep the entrance animation from briefly scrolling the whole window. */
+  overflow: clip;
 }
 
 .kiosk-products {
@@ -65,6 +67,11 @@ button {
 
 .kiosk-product-photo {
   height: clamp(9rem, 21vmin, 15rem);
+}
+
+/* Let long receipts scroll inside the card, keeping Home and the timer in view. */
+@media (min-height: 44rem) {
+  .kiosk-receipt { height: 100dvh; }
 }
 
 .kiosk-welcome footer {
@@ -171,6 +178,7 @@ button {
   border-radius: 8px;
 }
 .menu-cart-icon {
+  position: relative;
   width: 44px;
   height: 44px;
   flex-shrink: 0;
@@ -192,6 +200,66 @@ button {
   color: white;
   font-weight: 700;
 }
+
+.cart-flight {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: clamp(72px, 15vmin, 160px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #c2410c;
+  color: white;
+  border: .22rem solid white;
+  box-shadow: 0 .4rem 1.25rem #0f172a55;
+  opacity: 0;
+  pointer-events: none;
+}
+.cart-flight img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+.cart-flight strong {
+  position: absolute;
+  top: -.3rem;
+  right: -.45rem;
+  padding: .35rem .55rem;
+  background: #15803d;
+  color: white;
+  border: 2px solid white;
+  border-radius: 2rem;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+.menu-cart[data-added="true"] .menu-cart-copy > span {
+  color: #15803d;
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .menu-cart[data-added="true"] .menu-cart-icon,
+  .menu-cart[data-added="true"] .menu-cart-copy strong {
+    animation: cart-arrival 480ms 690ms ease-out;
+  }
+  .menu-cart[data-added="true"] .menu-checkout {
+    animation: checkout-highlight 1.25s 740ms ease-out;
+  }
+}
+@keyframes cart-arrival {
+  35% { transform: scale(1.18); color: #15803d; }
+  70% { transform: scale(.96); }
+}
+@keyframes checkout-highlight {
+  22%, 56% { background-color: #15803d; box-shadow: 0 0 0 .28rem #15803d30; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cart-flight { display: none; }
+  .menu-cart[data-added="true"] .menu-checkout { background-color: #15803d; }
+}
+
 @media (max-width: 32rem) {
   .menu-cart-inner { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding-block: 8px; }
   .menu-checkout { grid-column: 1 / -1; }
@@ -228,3 +296,10 @@ button {
 .kiosk-menu .menu-key-actions button:nth-child(2) { flex: 2; }
 .kiosk-menu .menu-key-actions button:last-child { background: #0f172a; color: white; }
 .kiosk-menu .menu-key-row button:active { background: #fbe8c3; }
+
+.kiosk:lang(mr), .kiosk :lang(mr) {
+  font-family: "Nirmala UI", "Noto Sans Devanagari", Mangal, sans-serif;
+}
+.kiosk :lang(mr):is(h1,h2,h3,button) { line-height: 1.4; }
+.kiosk:lang(mr) .menu-search-keys { max-height: 54dvh; overflow-y: auto; }
+.kiosk:lang(mr) .menu-key-row button { font-size: 16px; padding: 0; }

@@ -1,6 +1,6 @@
 # Food Kiosk frontend
 
-React and Vite serve the kiosk, kitchen display, token display and staff portals.
+The same React and Vite build serves the kiosk, kitchen and token displays, Admin and Super Admin.
 The hosted demo and paired kiosk builds both use `/foodkiosk/`. The API deploys from the sibling
 `Smartbuddy1/foodkiosk_backend` repository. This repo includes the shared
 TypeScript package used by this frontend version.
@@ -9,10 +9,21 @@ TypeScript package used by this frontend version.
 
 Deploy the matching Food API with its photo and session migrations first.
 Open the client account's **Products** page to manage categories, upload
-photos, change prices and set availability. In the demo build, **Preview
-kiosk** opens that restaurant's published menu with simulated checkout.
-Opening the base demo URL still shows the sample menu. The paired kiosk
-build uses the restaurant assigned to the device and ignores preview links.
+photos, change prices and set availability. In a browser, **Preview kiosk**
+opens the restaurant's published menu with simulated checkout in both builds.
+The base demo URL shows the sample menu. A paired Windows kiosk ignores
+preview links and uses the restaurant assigned to the device.
+
+Select **मराठी** after **Tap to Start** for Marathi controls, search,
+order review, UPI instructions and the on-screen token. The on-screen
+keyboard also switches to English. Only the sample catalog has built-in
+translations. Client catalog entries and brand text display as entered.
+The kiosk resets the language for the next customer.
+
+Dashboard charts use the last seven Indian calendar days and the latest
+device check-in. Analytics groups paid orders by day or month through
+the current day. Run `node --test client/tests/*.test.mjs` with Node 24
+for chart and translation checks.
 
 Use the existing Food Kiosk checkout and Nginx route. This publishes the
 demo for every browser or kiosk that opens this URL. Admin and Super Admin
@@ -132,7 +143,14 @@ Sign in at `/foodkiosk/admin`. The server determines the account role.
 1. Create the client login in Clients. Set the welcome heading and description for the paired kiosk.
 2. Assign a project to that client in Projects. In Kiosks choose Assign Kiosk, select the client and active project, and save the one-time device key privately.
 3. Open Clients, click the restaurant name and select Products to edit the shared catalog. Client admins can manage the same prices and photos under Products.
-4. Open Service to see the selected machine's status, request an update check or disable it. The bell opens active alerts.
+4. Open Service to see the selected machine's status, request an update check or disable it.
 5. Use Report or Analytics to apply client, machine and date filters. The financial year starts in April. Use the browser's Save as PDF option for PDF export.
+
+On a Windows pilot, **Kiosks > Service > Check website update** requests a
+refresh of the deployed web app. The kiosk checks for requests every 30
+seconds on the welcome screen and looks for a new web build every five
+minutes while idle. An active checkout stays open. The unsigned pilot
+supports web and menu updates only. Windows executable updates require
+a signed release.
 
 Kiosk Updates queues checks of the Windows agent's existing release feed. See the backend README for signed release notices. The demo build retains real admin authentication and simulated customer checkout.

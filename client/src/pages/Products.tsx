@@ -233,7 +233,7 @@ export default function Products({token}:{token:string}) {
   return <section className="catalog">
     <div className="row-head">
       <div><h2>Product catalog</h2><p>{items.length} {items.length===1?"product":"products"} · {categories.length} {categories.length===1?"category":"categories"} · {items.filter(i=>!i.isAvailable).length} sold out</p></div>
-      {import.meta.env.MODE==="demo" && restaurantId && <a className="ghost-button" target="_blank" rel="noopener" href={appPath("?previewMenu="+encodeURIComponent(restaurantId))}><ExternalLink size={16}/>Preview kiosk</a>}
+      {restaurantId && <a className="ghost-button" target="_blank" rel="noopener" href={appPath("preview?previewMenu="+encodeURIComponent(restaurantId))}><ExternalLink size={16}/>Preview kiosk</a>}
       <button className="secondary-button" onClick={()=>open("categories")}><FolderOpen size={16}/>Categories</button>
       <button className="primary-button" onClick={()=>open(categories.length?"product":"categories")}><Plus size={18}/>Add product</button>
     </div>

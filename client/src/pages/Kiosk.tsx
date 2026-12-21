@@ -1,9 +1,10 @@
+import { marathiMenu } from "../data/marathiMenu";
 import { photoUrl } from "../lib/api";
 import { appPath } from "../lib/appPath";
 import { fallbackCategories, fallbackItems } from "../data/fallbackMenu";
 import MenuSearch from "./MenuSearch";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Headset, Minus, Plus, Search, ShoppingCart, Trash2, Utensils } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Check, ChevronLeft, ChevronRight, Headset, Home, Minus, Plus, ShoppingCart, Trash2, Utensils } from "lucide-react";
 import { getTranslation } from "../utils/translations";
 import type { MenuItemDto, OrderDto, OrderType } from "@food/shared";
 import { api, type OrderInput } from "../lib/api";
@@ -13,10 +14,21 @@ import {checkout,recoverPayment,savedQr,clearQr,type UpiQr} from "../lib/checkou
 import type { CategoryDto } from "@food/shared";
 import { useIdleReset } from "../hooks/useIdleReset";
 
-const previewMenu = import.meta.env.MODE === "demo" ? new URLSearchParams(location.search).get("previewMenu") : "";
+const allowPreview = !window.foodDevice && (location.pathname === appPath("preview") || import.meta.env.MODE === "demo");
+const previewMenu = allowPreview ? new URLSearchParams(location.search).get("previewMenu") : "";
 const previewClient: string = previewMenu || (import.meta.env.DEV ? (import.meta.env.VITE_PREVIEW_CLIENT_ID || "") : "");
 const hostedDemo = import.meta.env.MODE === "demo" && !previewMenu;
 const preview = hostedDemo || Boolean(previewClient);
+
+const RECEIPT_SECONDS = 15;
+const languages = {
+  English: { code: "en", label: "English" },
+  Hindi: { code: "hi", label: "हिन्दी" },
+  Marathi: { code: "mr", label: "मराठी" }
+};
+type Language = keyof typeof languages;
+type Translate = (text: string) => string;
+const original = (text: string) => text;
 
 type Receipt = Pick<OrderDto, "total" | "tokenNumber"> & {
   items: Array<Pick<OrderDto["items"][number], "id" | "name" | "quantity" | "unitPrice">>;
@@ -39,6 +51,43 @@ type CartLine = {
 };
 
 const removeOptions = ["lettuce", "onion", "pickle"];
+
+type CartAddition = { line: CartLine; from: DOMRect };
+
+function CartFlight({ line, from }: CartAddition) {
+  const photo = useRef<HTMLSpanElement>(null);
+
+  useLayoutEffect(() => {
+    const element = photo.current;
+    if (!element?.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    // The first addition also mounts the cart. Measure its destination after layout.
+    const to = element.getBoundingClientRect();
+    const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+    const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+    const lift = Math.min(window.innerHeight * .22, window.innerWidth * .38, 420);
+    const frames = Array.from({ length: 31 }, (_, index) => {
+      const t = index / 30;
+      const x = dx * (1 - t);
+      const y = dy * (1 - t) - 4 * lift * t * (1 - t);
+      const scale = .75 - .45 * t + .5 * Math.sin(Math.PI * t);
+      return {
+        transform: `translate(${x}px, ${y}px) scale(${scale})`,
+        opacity: Math.min(1, 10 * t, 8 * (1 - t))
+      };
+    });
+    const flight = element.animate(frames, { duration: 780, easing: "cubic-bezier(.32,.08,.52,1)" });
+    return () => flight.cancel();
+  }, [from]);
+
+  return (
+    <span ref={photo} className="cart-flight" aria-hidden="true">
+      <Utensils />
+      <img src={line.item.imageUrl} alt="" onError={event => { event.currentTarget.style.visibility = "hidden"; }} />
+      <strong>+{line.quantity}</strong>
+    </span>
+  );
+}
 
 function makeId() {
   return "line-" + Math.random().toString(16).slice(2) + Date.now();
@@ -74,10 +123,20 @@ function toOrderInput(
   };
 }
 
-function VegBadge({ isVeg }: { isVeg: boolean }) {
+function ProductPhoto({src, className}: {src: string; className: string}) {
+  const [failed, setFailed] = useState<string>();
+  if (!src || failed === src) {
+    return <div aria-hidden="true" className={className + " grid place-items-center bg-amber-50 text-amber-700"}>
+      <Utensils size={36}/>
+    </div>;
+  }
+  return <img src={src} className={className} alt="" onError={() => setFailed(src)} />;
+}
+
+function VegBadge({ isVeg, t }: { isVeg: boolean; t: Translate }) {
   return (
-    <span className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold text-white ${isVeg ? "bg-leaf" : "bg-ember"}`}>
-      {isVeg ? "VEG" : "NON-VEG"}
+    <span className={`diet-badge shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold text-white ${isVeg ? "bg-leaf" : "bg-ember"}`}>
+      {t(isVeg ? "VEG" : "NON-VEG")}
     </span>
   );
 }
@@ -90,23 +149,23 @@ function TotalsTable({
   t: (text: string) => string;
 }) {
   return (
-    <div className="space-y-2 text-lg">
+    <div className="review-totals space-y-2 text-lg">
       <div className="flex justify-between">
-        <span>Subtotal</span>
+        <span>{t("Subtotal")}</span>
         <strong>{formatRupees(totals.subtotal)}</strong>
       </div>
       <div className="flex justify-between">
-        <span>Taxes</span>
+        <span>{t("Taxes")}</span>
         <strong>{formatRupees(totals.tax)}</strong>
       </div>
-      <div className="flex justify-between">
-        <span>Packaging</span>
+      {totals.packagingCharge > 0 && <div className="flex justify-between">
+        <span>{t("Packaging")}</span>
         <strong>{formatRupees(totals.packagingCharge)}</strong>
-      </div>
-      <div className="flex justify-between">
-        <span>Discount</span>
+      </div>}
+      {totals.discount > 0 && <div className="flex justify-between">
+        <span>{t("Discount")}</span>
         <strong>-{formatRupees(totals.discount)}</strong>
-      </div>
+      </div>}
       <div className="flex justify-between border-t border-amber-200 pt-3 text-2xl">
         <span>{t("Total")}</span>
         <strong>{formatRupees(totals.total)}</strong>
@@ -116,13 +175,15 @@ function TotalsTable({
 }
 
 function ItemDetailModal({
+  t, menuText,
   item,
   onClose,
   onAdd
 }: {
+  t: Translate; menuText: Translate;
   item: MenuItemDto;
   onClose: () => void;
-  onAdd: (line: CartLine) => void;
+  onAdd: (line: CartLine, from: DOMRect) => void;
 }) {
   const defaultVariant = item.variants.find(v=>v.priceDelta===0) || item.variants[0];
   const [variantId, setVariantId] = useState(defaultVariant?.id);
@@ -133,27 +194,28 @@ function ItemDetailModal({
   const [specialInstructions, setSpecialInstructions] = useState("");
 
   const variant = item.variants.find((candidate) => candidate.id === variantId);
+  const simpleDemoItem = hostedDemo && [4,6].includes(item.categoryId);
   const addons = item.addons.filter((addon) => addonIds.includes(addon.id));
   const unitPrice = item.price + (variant?.priceDelta ?? 0) + addons.reduce((sum, addon) => sum + addon.price, 0);
 
   return (
     <div className="kiosk-detail fixed inset-0 z-40 flex items-end bg-black/40 p-3 sm:items-center sm:justify-center">
-      <div className="flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-lg bg-white shadow-kiosk">
-        <div className="grid min-h-0 gap-4 overflow-y-auto overscroll-contain p-4 sm:grid-cols-[minmax(0,30%)_minmax(0,1fr)]">
-          <img className="h-60 w-full rounded-md object-cover" src={item.imageUrl} alt={item.name} />
+      <div role="dialog" aria-modal="true" aria-label={menuText(item.name)} className="flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-lg bg-white shadow-kiosk">
+        <div className="detail-content grid min-h-0 gap-4 overflow-y-auto overscroll-contain p-4 sm:grid-cols-[minmax(0,30%)_minmax(0,1fr)]">
+          <ProductPhoto className="h-60 w-full rounded-md object-cover" src={item.imageUrl} />
           <div>
             <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
-              <h2 className="text-3xl font-bold">{item.name}</h2>
-              <VegBadge isVeg={item.isVeg} />
+              <h2 className="text-3xl font-bold">{menuText(item.name)}</h2>
+              <VegBadge t={t} isVeg={item.isVeg} />
             </div>
-            <p className="text-lg text-steel">{item.description}</p>
+            <p className="text-lg text-steel">{menuText(item.description)}</p>
             <p className="mt-2 text-sm font-bold text-steel">
-              Allergens: {item.allergens?.length ? item.allergens.join(", ") : "Not specified"}
+              {t("Allergens")}: {item.allergens?.length ? item.allergens.map(menuText).join(", ") : t("Not specified")}
             </p>
 
             {item.variants.length > 0 && <section className="mt-5">
-              <h3 className="mb-2 text-xl font-bold">Size</h3>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <h3 className="mb-2 text-xl font-bold">{t("Size")}</h3>
+              <div className="detail-sizes grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {item.variants.map((candidate) => (
                   <button
                     key={candidate.id}
@@ -162,17 +224,17 @@ function ItemDetailModal({
                     }`}
                     onClick={() => setVariantId(candidate.id)}
                   >
-                    {candidate.label}
-                    <span className="block text-sm text-steel">+{formatRupees(candidate.priceDelta)}</span>
+                    {menuText(candidate.label)}
+                    <span className="block text-sm text-steel">{formatRupees(item.price + candidate.priceDelta)}</span>
                   </button>
                 ))}
               </div>
             </section>}
 
-            <section className="mt-5">
-              <h3 className="mb-2 text-xl font-bold">Add-ons</h3>
+            {item.addons.length > 0 && <section className="mt-5">
+              <h3 className="mb-2 text-xl font-bold">{t("Add-ons")}</h3>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {item.addons.length ? (
+                {
                   item.addons.map((addon) => (
                     <button
                       key={addon.id}
@@ -187,18 +249,16 @@ function ItemDetailModal({
                         )
                       }
                     >
-                      {addon.label}
+                      {menuText(addon.label)}
                       <span className="block text-sm text-steel">+{formatRupees(addon.price)}</span>
                     </button>
-                  ))
-                ) : (
-                  <p className="rounded-md bg-amber-50 p-3 text-steel">No add-ons available</p>
-                )}
+                  ))}
               </div>
-            </section>
+            </section>}
 
+            {!simpleDemoItem && <>
             <section className="mt-5">
-              <h3 className="mb-2 text-xl font-bold">Remove</h3>
+              <h3 className="mb-2 text-xl font-bold">{t("Remove")}</h3>
               <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,5.5rem),1fr))] gap-2">
                 {removeOptions.map((option) => (
                   <button
@@ -214,14 +274,14 @@ function ItemDetailModal({
                       )
                     }
                   >
-                    {option}
+                    {t(option)}
                   </button>
                 ))}
               </div>
             </section>
 
             <section className="mt-5">
-              <h3 className="mb-2 text-xl font-bold">Spice</h3>
+              <h3 className="mb-2 text-xl font-bold">{t("Spice")}</h3>
               <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,5.5rem),1fr))] gap-2">
                 {(["mild", "medium", "hot"] as SpiceLevel[]).map((level) => (
                   <button
@@ -231,15 +291,16 @@ function ItemDetailModal({
                     }`}
                     onClick={() => setSpiceLevel(level)}
                   >
-                    {level}
+                    {t(level)}
                   </button>
                 ))}
               </div>
             </section>
+            </>}
 
             <textarea
               className="mt-5 min-h-24 w-full rounded-md border border-amber-200 p-3 outline-none focus:border-ember"
-              placeholder="Special instructions"
+              placeholder={t("Special instructions")}
               value={specialInstructions}
               onChange={(event) => setSpecialInstructions(event.target.value)}
               maxLength={160}
@@ -247,23 +308,23 @@ function ItemDetailModal({
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-col gap-3 border-t border-amber-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
-            <button className="rounded-md border border-amber-200 px-4" onClick={() => setQuantity(Math.max(1, quantity - 1))}>
+        <div className="detail-actions flex shrink-0 flex-col gap-3 border-t border-amber-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="kiosk-quantity flex items-center gap-2">
+            <button aria-label={t("Decrease quantity")} className="rounded-md border border-amber-200 px-4" onClick={() => setQuantity(Math.max(1, quantity - 1))}>
               <Minus size={22} />
             </button>
             <span className="w-12 text-center text-2xl font-bold">{quantity}</span>
-            <button className="rounded-md border border-amber-200 px-4" onClick={() => setQuantity(quantity + 1)}>
+            <button aria-label={t("Increase quantity")} className="rounded-md border border-amber-200 px-4" onClick={() => setQuantity(quantity + 1)}>
               <Plus size={22} />
             </button>
           </div>
-          <div className="flex gap-2">
+          <div className="detail-buttons flex gap-2">
             <button className="rounded-md border border-amber-200 px-5 font-bold" onClick={onClose}>
-              Close
+              {t("Close")}
             </button>
             <button
-              className="rounded-md bg-ember px-5 font-bold text-white"
-              onClick={() => {
+              className="kiosk-action rounded-md bg-ember px-5 font-bold text-white"
+              onClick={event => {
                 onAdd({
                   lineId: makeId(),
                   item,
@@ -275,11 +336,11 @@ function ItemDetailModal({
                   removeIngredients,
                   spiceLevel,
                   specialInstructions: specialInstructions.trim() || undefined
-                });
+                }, event.currentTarget.getBoundingClientRect());
                 onClose();
               }}
             >
-              Add {formatRupees(unitPrice * quantity)}
+              {t("Add")} {formatRupees(unitPrice * quantity)}
             </button>
           </div>
         </div>
@@ -289,7 +350,9 @@ function ItemDetailModal({
 }
 
 function CartDrawer({
+  menuText,
   open,
+  total,
   cart,
   onClose,
   onQuantity,
@@ -298,7 +361,9 @@ function CartDrawer({
   onReview,
   t
 }: {
+  menuText: Translate;
   open: boolean;
+  total: number;
   cart: CartLine[];
   onClose: () => void;
   onQuantity: (lineId: string, quantity: number) => void;
@@ -309,45 +374,45 @@ function CartDrawer({
 }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-black/40">
-      <aside className="flex h-full w-full max-w-xl flex-col overflow-hidden bg-white p-4 shadow-kiosk">
+    <div className="kiosk-cart fixed inset-0 z-40 flex justify-end bg-black/40">
+      <aside role="dialog" aria-modal="true" aria-label={t("Cart")} className="flex h-full w-full max-w-xl flex-col overflow-hidden bg-white p-4 shadow-kiosk">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-3xl font-bold">{t("Cart")}</h2>
           <button className="rounded-md border border-amber-200 px-5 font-bold" onClick={onClose}>
-            Close
+            {t("Close")}
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain">
+        <div className="cart-items min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain">
           {cart.map((line) => (
             <article key={line.lineId} className="rounded-lg border border-amber-200 p-3">
               <div className="flex gap-3">
-                <img className="h-24 w-24 rounded-md object-cover" src={line.item.imageUrl} alt={line.item.name} />
+                <ProductPhoto className="h-24 w-24 rounded-md object-cover" src={line.item.imageUrl} />
                 <div className="min-w-0 flex-1">
-                  <h3 className="text-xl font-bold">{line.item.name}</h3>
+                  <h3 className="text-xl font-bold">{menuText(line.item.name)}</h3>
                   <p className="text-sm text-steel">
-                    {line.variantLabel ?? "Regular"} {line.addons.length ? `+ ${line.addons.map((a) => a.label).join(", ")}` : ""}
+                    {line.variantLabel ? menuText(line.variantLabel) : t("Regular")} {line.addons.length ? `+ ${line.addons.map((a) => menuText(a.label)).join(", ")}` : ""}
                   </p>
                   <p className="font-bold">{formatRupees(getLineUnitPrice(line) * line.quantity)}</p>
                 </div>
-                <button className="rounded-md border border-red-200 px-3 text-red-700" onClick={() => onRemove(line.lineId)}>
-                  <Trash2 size={20} />
+                <button aria-label={t("Remove")} className="cart-remove rounded-md border border-red-200 px-3 text-red-700" onClick={() => onRemove(line.lineId)}>
+              <Trash2 size={20} />
                 </button>
               </div>
 
-              <div className="mt-3 flex items-center gap-2">
-                <button className="rounded-md border border-amber-200 px-4" onClick={() => onQuantity(line.lineId, Math.max(1, line.quantity - 1))}>
-                  <Minus size={20} />
+              <div className="kiosk-quantity mt-3 flex items-center gap-2">
+                <button aria-label={t("Decrease quantity")} className="rounded-md border border-amber-200 px-4" onClick={() => onQuantity(line.lineId, Math.max(1, line.quantity - 1))}>
+              <Minus size={20} />
                 </button>
                 <span className="w-10 text-center text-xl font-bold">{line.quantity}</span>
-                <button className="rounded-md border border-amber-200 px-4" onClick={() => onQuantity(line.lineId, line.quantity + 1)}>
-                  <Plus size={20} />
+                <button aria-label={t("Increase quantity")} className="rounded-md border border-amber-200 px-4" onClick={() => onQuantity(line.lineId, line.quantity + 1)}>
+              <Plus size={20} />
                 </button>
               </div>
 
               <textarea
                 className="mt-3 min-h-20 w-full rounded-md border border-amber-200 p-3 outline-none focus:border-ember"
-                placeholder="Special instructions"
+                placeholder={t("Special instructions")}
                 value={line.specialInstructions ?? ""}
                 onChange={(event) => onInstructions(line.lineId, event.target.value)}
                 maxLength={160}
@@ -356,8 +421,12 @@ function CartDrawer({
           ))}
         </div>
 
+        <div className="cart-total hidden justify-between pt-4 text-2xl font-bold">
+          <span>{t("Total")}</span>
+          <strong>{formatRupees(total)}</strong>
+        </div>
         <button
-          className="mt-3 flex w-full shrink-0 items-center justify-center gap-2 rounded-md bg-ink px-5 py-3 text-xl font-bold text-white disabled:opacity-50"
+          className="kiosk-action mt-3 flex w-full shrink-0 items-center justify-center gap-2 rounded-md bg-ink px-5 py-3 text-xl font-bold text-white disabled:opacity-50"
           disabled={!cart.length}
           onClick={onReview}
         >
@@ -372,13 +441,18 @@ function CartDrawer({
 export default function Kiosk() {
   const [qr,setQr]=useState<UpiQr|null>(()=>preview?null:savedQr());
   const [step, setStep] = useState<Step>(qr?"payment":previewMenu?"menu":"welcome");
-  const [language, setLanguage] = useState("English");
+  const [language, setLanguage] = useState<Language>(() => {
+    const saved = sessionStorage.getItem("food-order-language");
+    return (qr || (!preview && sessionStorage.getItem("food-pending-signature"))) && (saved === "Marathi" || saved === "Hindi") ? saved : "English";
+  });
+  const menuText = hostedDemo && language === "Marathi" ? marathiMenu : original;
   const t = (text: string) => getTranslation(language, text);
   const [orderType, setOrderType] = useState<OrderType>("dine_in");
   const [categories, setCategories] = useState<CategoryDto[]>(hostedDemo ? fallbackCategories : []);
   const [items, setItems] = useState<MenuItemDto[]>(hostedDemo ? fallbackItems : []);
   const [activeCategory, setActiveCategory] = useState<number | "all">("all");
   const [search, setSearch] = useState("");
+  const [addition, setAddition] = useState<CartAddition | null>(null);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [selectedItem, setSelectedItem] = useState<MenuItemDto | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
@@ -388,7 +462,7 @@ export default function Kiosk() {
   const [qrError,setQrError]=useState("");
   const [processing, setProcessing] = useState(false);
   const [createdOrder, setCreatedOrder] = useState<Receipt | null>(null);
-  const [receiptCountdown, setReceiptCountdown] = useState(15);
+  const [receiptCountdown, setReceiptCountdown] = useState(RECEIPT_SECONDS);
   const [toast, setToast] = useState("");
 
   const [brand,setBrand]=useState<{kioskHeading:string|null;kioskDescription:string|null}>();
@@ -413,21 +487,27 @@ export default function Kiosk() {
   useEffect(()=>{
     if(preview || step!=="welcome" || recovering || processing) return;
     const abort=new AbortController();
-    const timer=setInterval(()=>{void window.foodDevice?.idleUpdate?.().catch(()=>{});},30000);
     // A deployed web build has a new hashed entry script. Refresh only on the idle screen.
-    const refresh=setInterval(async()=>{
+    const checkWebsite=async()=>{
       if(!import.meta.env.PROD || !window.foodDevice)return;
       try{
         const response=await fetch(appPath("index.html"),{cache:"no-store",signal:abort.signal});
         if(!response.ok)return;
         const html=await response.text();
+        if (!html.includes('name="food-kiosk-mode" content="production"')) return;
         const next=new DOMParser().parseFromString(html, "text/html").querySelector('script[type="module"][src]')?.getAttribute("src");
         if(!next?.startsWith(appPath("assets/"))||document.querySelector('script[src="'+CSS.escape(next)+'"]'))return;
         const asset=await fetch(next,{method:"HEAD",signal:abort.signal});
         if(asset.ok && asset.headers.get("content-type")?.includes("javascript") && !abort.signal.aborted)
           window.location.reload();
       }catch{/* Retry after connectivity returns. */}
-    },300000);
+    };
+    const refresh = setInterval(checkWebsite, 300000);
+    const timer = setInterval(async () => {
+      try {
+        if (await window.foodDevice?.idleUpdate?.() && !abort.signal.aborted) await checkWebsite();
+      } catch { /* Retry on the next idle check. */ }
+    }, 30000);
     return ()=>{abort.abort();clearInterval(timer);clearInterval(refresh)};
 
   },[step,recovering,processing]);
@@ -435,6 +515,8 @@ export default function Kiosk() {
     if (!preview) clearQr();
     setQr(null);
     setStep(previewMenu ? "menu" : "welcome");
+    sessionStorage.removeItem("food-order-language");
+    setLanguage("English");
     setActiveCategory("all");
     setSelectedItem(null);
     setOrderType("dine_in");
@@ -446,7 +528,7 @@ export default function Kiosk() {
     setPaymentError("");
     setProcessing(false);
     setCreatedOrder(null);
-    setReceiptCountdown(15);
+    setReceiptCountdown(RECEIPT_SECONDS);
   }, []);
 
   useIdleReset(!processing && !recovering && step !== "payment" && step !== "welcome" && step !== "receipt", 60_000, reset);
@@ -485,17 +567,11 @@ export default function Kiosk() {
   const issue=device.issue || (!menuReady ? "Menu unavailable" : "");
   useEffect(() => {
     if (step !== "receipt" || !createdOrder) return;
-    setReceiptCountdown(15);
-
+    const deadline = Date.now() + RECEIPT_SECONDS * 1000;
     const timer = window.setInterval(() => {
-      setReceiptCountdown((value) => {
-        if (value <= 1) {
-          window.clearInterval(timer);
-          reset();
-          return 15;
-        }
-        return value - 1;
-      });
+      const remaining = Math.ceil((deadline - Date.now()) / 1000);
+      if (remaining <= 0) reset();
+      else setReceiptCountdown(remaining);
     }, 1000);
     return () => window.clearInterval(timer);
   }, [createdOrder, reset, step]);
@@ -512,12 +588,11 @@ export default function Kiosk() {
       const query = search.trim().toLowerCase();
       const searchMatch =
         !query ||
-        item.name.toLowerCase().includes(query) ||
-        item.description.toLowerCase().includes(query) ||
-        item.category?.name.toLowerCase().includes(query);
+        [item.name, item.description, item.category?.name].some(value => value &&
+          (value.toLowerCase().includes(query) || menuText(value).toLowerCase().includes(query)));
       return categoryMatch && searchMatch;
     });
-  }, [activeCategory, items, search]);
+  }, [activeCategory, items, search, menuText]);
 
   const estimated = useMemo(
     () =>
@@ -544,9 +619,19 @@ export default function Kiosk() {
   },[step,cart,promoCode,orderType,paymentMethod]);
   const totals=quote ?? estimated;
 
-  function addLine(line: CartLine) {
+  useEffect(() => {
+    if (!addition) return;
+    if (step !== "menu" || selectedItem || cartOpen) {
+      setAddition(null);
+      return;
+    }
+    const timer = window.setTimeout(() => setAddition(null), 2200);
+    return () => window.clearTimeout(timer);
+  }, [addition, step, selectedItem, cartOpen]);
+
+  function addLine(line: CartLine, from: DOMRect) {
     setCart((current) => [...current, line]);
-    setToast("Added to cart");
+    setAddition({ line, from });
   }
 
   function updateQuantity(lineId: string, quantity: number) {
@@ -585,19 +670,19 @@ export default function Kiosk() {
   }
 
   return (
-    <main className="kiosk min-h-dvh bg-cream font-cambria text-ink">
-      {recovering && <div role="status" className="fixed inset-0 z-50 grid place-content-center bg-white p-8 text-center text-3xl">Confirming your payment. Your token will appear here.</div>}
-      {issue && <div role="status" className={"fixed z-40 bg-white text-center text-ink p-5 shadow-kiosk " + (step==="welcome" || step==="receipt" || step==="payment" || processing ? "top-2 right-2 rounded-lg" : "inset-0 grid place-content-center text-4xl")} >{preview ? "Loading menu" : "Kiosk offline"} &middot; {issue}</div>}
-      {toast && <div className="fixed left-1/2 top-5 z-50 -translate-x-1/2 rounded-md bg-ink px-5 py-3 text-white shadow-kiosk">{toast}</div>}
+    <main lang={languages[language].code} className="kiosk min-h-dvh bg-cream font-cambria text-ink">
+      {recovering && <div role="status" className="fixed inset-0 z-50 grid place-content-center bg-white p-8 text-center text-3xl">{t("Confirming your payment. Your token will appear here.")}</div>}
+      {issue && <div role="status" className={"fixed z-40 bg-white text-center text-ink p-5 shadow-kiosk " + (step==="welcome" || step==="receipt" || step==="payment" || processing ? "top-2 right-2 rounded-lg" : "inset-0 grid place-content-center text-4xl")} >{t(preview ? "Loading menu" : "Kiosk offline")} &middot; {t(issue)}</div>}
+      {step==="welcome" && toast && <div className="pointer-events-none fixed left-1/2 top-5 z-50 -translate-x-1/2 rounded-md bg-ink px-5 py-3 text-white shadow-kiosk">{t(toast)}</div>}
 
       {step === "welcome" && (
         <section className="page-transition kiosk-welcome relative grid min-h-dvh grid-rows-[1fr_auto] items-center bg-ink text-white">
-          <img className="absolute inset-0 h-full w-full object-cover opacity-55" src="https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=1800&q=80" alt="Artisanal Burger" />
+          <img className="absolute inset-0 h-full w-full object-cover opacity-55" src="https://images.unsplash.com/photo-1550547660-d9450f859349?auto=format&fit=crop&w=1800&q=80" alt="" onError={e => {e.currentTarget.hidden=true}} />
           <div className="relative mx-auto w-full max-w-4xl px-6 py-5 text-center">
             <div className="mx-auto mb-6 flex h-24 w-24 sm:mb-8 sm:h-28 sm:w-28 items-center justify-center rounded-full bg-ember text-4xl sm:text-5xl font-bold shadow-kiosk"><Utensils size={46}/></div>
             <h1 className="text-5xl font-bold sm:text-7xl md:text-8xl break-words">{brand?.kioskHeading || "Food Kiosk"}</h1>
             {brand?.kioskDescription && <p className="mt-5 text-2xl break-words">{brand.kioskDescription}</p>}
-            <button className="mt-8 rounded-md bg-bun px-8 py-4 text-2xl sm:mt-12 sm:px-12 sm:py-5 sm:text-3xl font-bold text-ink shadow-kiosk" disabled={!!issue} onClick={() => setStep("language")}>{t("Tap to Start")}</button>
+            <button className="mt-8 rounded-md bg-bun px-8 py-4 text-2xl sm:mt-12 sm:px-12 sm:py-5 sm:text-3xl font-bold text-ink shadow-kiosk" disabled={!!issue} onClick={() => setStep("language")}>{t("Tap to Start")}<small lang="mr" className="block text-base mt-1">{getTranslation("Marathi", "Tap to Start")}</small></button>
           </div>
           <footer className="welcome-footer">
             <div className="welcome-footer-brand">
@@ -612,15 +697,26 @@ export default function Kiosk() {
         </section>
       )}
       {step === "language" && (
-        <section className="page-transition mx-auto flex min-h-dvh max-w-5xl flex-col justify-center px-5">
+        <section className="page-transition kiosk-choice mx-auto flex min-h-dvh max-w-5xl flex-col justify-center px-5">
           <h1 className="mb-6 text-4xl font-bold sm:mb-8 sm:text-6xl">{t("Select Language")}</h1>
-          <div className="grid gap-4 sm:grid-cols-2">{["English","Hindi"].map(option=><button key={option} className="rounded-lg border border-amber-200 bg-white p-5 text-2xl sm:p-8 sm:text-4xl font-bold shadow-kiosk" onClick={()=>{setLanguage(option);setStep("orderType")}}>{option}</button>)}</div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {(Object.keys(languages) as Language[]).map(option => (
+              <button key={option} lang={languages[option].code}
+                className="rounded-lg border border-amber-200 bg-white p-5 text-2xl sm:py-8 md:text-4xl font-bold shadow-kiosk"
+                onClick={() => {
+                  setLanguage(option);
+                  sessionStorage.setItem("food-order-language", option);
+                  setSearch("");
+                  setStep("orderType");
+                }}>{languages[option].label}</button>
+            ))}
+          </div>
         </section>
       )}
       {step === "orderType" && (
-        <section className="page-transition mx-auto flex min-h-dvh max-w-5xl flex-col justify-center px-5 py-8">
+        <section className="page-transition kiosk-choice mx-auto flex min-h-dvh max-w-5xl flex-col justify-center px-5 py-8">
           <button className="mb-6 flex w-fit items-center gap-2 rounded-md border border-amber-200 bg-white px-4 py-2 font-bold sm:px-5" onClick={()=>setStep("language")}><ChevronLeft size={22}/>{t("Back")}</button>
-          <p className="text-lg font-bold text-steel sm:text-xl">{language}</p>
+          <p className="text-lg font-bold text-steel sm:text-xl">{languages[language].label}</p>
           <h1 className="mb-6 text-4xl font-bold sm:mb-8 sm:text-6xl">{t("Choose Order Type")}</h1>
           <div className="grid gap-4 sm:grid-cols-2">{(["dine_in","takeaway"] as const).map(type=>{
             const Icon=type==="dine_in"?Utensils:ShoppingCart;
@@ -630,25 +726,25 @@ export default function Kiosk() {
       )}
       {step === "menu" && (
         <section className="page-transition kiosk-menu flex h-dvh flex-col overflow-hidden">
-          {previewMenu && <div className="bg-ink text-white text-center font-bold py-2">Menu preview · Simulated checkout only</div>}
+          {previewMenu && <div className="bg-ink text-white text-center font-bold py-2">{t("Menu preview · Simulated checkout only")}</div>}
           <header className="shrink-0 border-b border-amber-200 bg-cream/95 px-4 py-4 backdrop-blur">
             <div className="mx-auto flex max-w-7xl flex-col gap-4">
-              <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div><p className="text-base font-bold text-steel sm:text-lg">{orderType==="dine_in"?"Dine In":"Takeaway"}</p>
+              <div className="menu-toolbar flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div><p className="text-base font-bold text-steel sm:text-lg">{t(orderType==="dine_in"?"Dine In":"Takeaway")}</p>
                   <div className="flex items-center gap-2"><button className="menu-back" aria-label={t("Back")} onClick={()=>setStep("orderType")}><ChevronLeft size={22}/></button><h1 className="text-3xl font-bold sm:text-4xl">{t("Menu")}</h1></div>
                 </div>
-                <MenuSearch value={search} onChange={setSearch} label={t("Search")} />
+                <MenuSearch t={t} marathi={language==="Marathi"} value={search} onChange={setSearch} label={t("Search")} />
               </div>
-              <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-soft">{[{id:"all" as const,name:"All"},...categories].map(c=><button key={c.id} className={`shrink-0 rounded-md px-5 font-bold ${activeCategory===c.id?"bg-ink text-white":"bg-white text-ink"}`} onClick={()=>setActiveCategory(c.id)}>{c.name}</button>)}</div>
+              <div className="menu-categories flex gap-2 overflow-x-auto pb-1 scrollbar-soft">{[{id:"all" as const,name:"All"},...categories].map(c=><button key={c.id} className={`shrink-0 rounded-md px-5 font-bold ${activeCategory===c.id?"bg-ink text-white":"bg-white text-ink"}`} onClick={()=>setActiveCategory(c.id)}>{c.id === "all" ? t("All") : menuText(c.name)}</button>)}</div>
             </div>
           </header>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-label="Menu items">
-            {menuReady && !filteredItems.length && <p className="text-center text-xl p-8">{items.length?"No matching products":"No products on this menu yet"}</p>}
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-label={t("Menu items")}>
+            {menuReady && !filteredItems.length && <p className="text-center text-xl p-8">{t(items.length?"No matching products":"No products on this menu yet")}</p>}
             <div className="kiosk-products mx-auto grid gap-4 p-4">{filteredItems.map(item=>
               <article key={item.id} className={`flex flex-col overflow-hidden rounded-lg border bg-white shadow-sm ${item.isAvailable?"border-amber-200":"border-slate-200 opacity-55 grayscale"}`}>
-                <img className="kiosk-product-photo w-full object-cover" src={item.imageUrl} alt={item.name}/>
-                <div className="flex flex-1 flex-col p-4"><div className="mb-2 flex items-start justify-between gap-3"><h2 className="min-w-0 text-xl sm:text-2xl font-bold">{item.name}</h2><VegBadge isVeg={item.isVeg}/></div>
-                  <p className="min-h-12 text-sm sm:text-base text-steel">{item.description}</p>
+                <ProductPhoto className="kiosk-product-photo w-full object-cover" src={item.imageUrl} />
+                <div className="flex flex-1 flex-col p-4"><div className="mb-2 flex items-start justify-between gap-3"><h2 className="min-w-0 text-xl sm:text-2xl font-bold">{menuText(item.name)}</h2><VegBadge t={t} isVeg={item.isVeg}/></div>
+                  <p className="min-h-12 text-sm sm:text-base text-steel">{menuText(item.description)}</p>
                   <div className="mt-auto flex items-center justify-between gap-3 pt-4"><strong className="text-xl sm:text-2xl">{formatRupees(item.price)}</strong>
                     <button className="flex items-center gap-1 sm:gap-2 rounded-md bg-ember px-4 py-2 sm:px-5 font-bold text-white disabled:bg-slate-400" disabled={!item.isAvailable} onClick={()=>setSelectedItem(item)}><Plus size={20}/>{item.isAvailable?t("Add"):t("Out")}</button>
                   </div>
@@ -656,13 +752,18 @@ export default function Kiosk() {
               </article>)}</div>
           </div>
           {cart.length > 0 && (
-            <aside aria-label={t("Cart")} className="menu-cart">
+            <aside aria-label={t("Cart")} className="menu-cart" data-added={!!addition}>
               <div className="menu-cart-inner">
                 <button className="menu-cart-summary" aria-label={t("Cart")} onClick={() => setCartOpen(true)}>
-                  <span className="menu-cart-icon"><ShoppingCart size={22} aria-hidden="true" /></span>
+                  <span className="menu-cart-icon">
+                    <ShoppingCart size={22} aria-hidden="true" />
+                    {addition && <CartFlight key={addition.line.lineId} {...addition} />}
+                  </span>
                   <span className="menu-cart-copy">
                     <strong>{t("Cart")} ({cartQuantity(cart)})</strong>
-                    <span>{cart.map(line => `${line.quantity} × ${line.item.name}`).join(" · ")}</span>
+                    <span aria-live="polite">{addition
+                      ? t("Added to cart")
+                      : cart.map(line => `${line.quantity} × ${menuText(line.item.name)}`).join(" · ")}</span>
                   </span>
                   <ChevronRight size={16} aria-hidden="true" />
                 </button>
@@ -670,7 +771,7 @@ export default function Kiosk() {
                   <span>{t("Total")}</span>
                   <strong>{formatRupees(totals.total)}</strong>
                 </div>
-                <button className="menu-checkout" onClick={() => setStep("review")}>
+                <button className="menu-checkout" onClick={() => {setToast("");setStep("review")}}>
                   {t("Checkout")} <ChevronRight size={18} aria-hidden="true" />
                 </button>
               </div>
@@ -680,24 +781,27 @@ export default function Kiosk() {
       )}
 
       {step === "review" && (
-        <section className="page-transition mx-auto min-h-dvh max-w-5xl px-4 sm:px-5 py-6 sm:py-8">
-          <button className="mb-4 sm:mb-6 flex w-fit items-center gap-2 rounded-md border border-amber-200 bg-white px-4 py-2 sm:px-5 font-bold" onClick={() => setStep("menu")}>
-            <ChevronLeft size={20} />
-            {t("Menu")}
-          </button>
-          <h1 className="mb-4 sm:mb-6 text-3xl sm:text-5xl font-bold">{t("Order Review")}</h1>
-          <div className="grid gap-5 xl:grid-cols-[1fr_360px]">
-            <div className="space-y-3">
+        <section className="page-transition kiosk-review mx-auto min-h-dvh max-w-5xl px-4 sm:px-5 py-6 sm:py-8">
+          <header className="mb-4 sm:mb-6 flex flex-wrap items-center gap-4">
+            <button className="flex items-center gap-2 rounded-md border border-amber-200 bg-white px-4 py-2 sm:px-5 font-bold" onClick={() => setStep("menu")}>
+              <ChevronLeft size={20} />
+              {t("Menu")}
+            </button>
+            <h1 className="text-3xl sm:text-5xl font-bold">{t("Order Review")}</h1>
+          </header>
+          <div className="review-body grid gap-5 xl:grid-cols-[1fr_360px]">
+            <div className="review-items space-y-3">
               {cart.map((line) => (
                 <article key={line.lineId} className="rounded-lg border border-amber-200 bg-white p-4">
                   <div className="flex justify-between gap-4">
-                    <div>
-                      <h2 className="text-lg sm:text-2xl font-bold">{line.item.name}</h2>
+                    <img className="hidden rounded-md object-cover" src={line.item.imageUrl} alt="" />
+                    <div className="min-w-0 flex-1">
+                      <h2 className="text-lg sm:text-2xl font-bold">{menuText(line.item.name)}</h2>
                       <p className="text-sm sm:text-base text-steel">
-                        {line.quantity} x {line.variantLabel ?? "Regular"}
+                        {line.quantity} x {line.variantLabel ? menuText(line.variantLabel) : t("Regular")}
                       </p>
-                      {line.addons.length > 0 && <p className="text-sm sm:text-base text-steel">{line.addons.map((a) => a.label).join(", ")}</p>}
-                      {line.removeIngredients.length > 0 && <p className="text-sm sm:text-base text-steel">{t("Remove")} {line.removeIngredients.join(", ")}</p>}
+                      {line.addons.length > 0 && <p className="text-sm sm:text-base text-steel">{line.addons.map((a) => menuText(a.label)).join(", ")}</p>}
+                      {line.removeIngredients.length > 0 && <p className="text-sm sm:text-base text-steel">{t("Remove")} {line.removeIngredients.map(t).join(", ")}</p>}
                     </div>
                     <strong className="text-lg sm:text-2xl">{formatRupees(getLineUnitPrice(line) * line.quantity)}</strong>
                   </div>
@@ -706,7 +810,7 @@ export default function Kiosk() {
             </div>
             <aside className="rounded-lg border border-amber-200 bg-white p-5">
               <label className="mb-2 block text-lg font-bold" htmlFor="promo">
-                Coupon
+                {t("Coupon")}
               </label>
               <input
                 id="promo"
@@ -715,10 +819,10 @@ export default function Kiosk() {
                 onChange={(event) => setPromoCode(event.target.value.toUpperCase())}
                 placeholder="WELCOME10"
               />
-              {(paymentError || qrError) && <p className="mb-3 text-red-700" role="alert">{paymentError || qrError}</p>}
+              {(paymentError || qrError) && <p className="mb-3 text-red-700" role="alert">{t(paymentError || qrError)}</p>}
               <TotalsTable totals={totals} t={t} />
               <button
-                className="mt-6 w-full rounded-md bg-ember px-5 py-3 text-xl font-bold text-white"
+                className="kiosk-action mt-6 w-full rounded-md bg-ember px-5 py-3 text-xl font-bold text-white"
                 disabled={(!preview && !quote) || !!issue || processing} onClick={confirmPayment}
               >
                 {t("Continue to Payment")}
@@ -733,7 +837,7 @@ export default function Kiosk() {
         onClose={expired=>{
           if (!preview) clearQr();
           setQr(null);
-          if(expired || !cart.length){reset();setToast(expired?"QR expired":"Payment cancelled");return}
+          if(expired || !cart.length){reset();setToast(t(expired?"QR expired":"Payment cancelled"));return}
           setStep("review");
         }}
         onDemo={()=>{if(preview)completePayment({
@@ -743,34 +847,43 @@ export default function Kiosk() {
       />}
 
       {step === "receipt" && createdOrder && (
-        <section className="page-transition mx-auto flex min-h-dvh max-w-5xl flex-col items-center justify-center px-4 sm:px-5 py-8 text-center">
-          <p className="text-xl sm:text-2xl font-bold text-steel">{preview ? "Test token" : t("Order Token")}</p>
+        <section className="page-transition kiosk-receipt mx-auto flex min-h-dvh max-w-5xl flex-col items-center justify-center px-4 sm:px-5 py-8 text-center">
+          <p className="text-xl sm:text-2xl font-bold text-steel">{preview ? t("Test token") : t("Order Token")}</p>
           <h1 className="text-[80px] sm:text-[120px] font-bold leading-none text-ember">#{String(createdOrder.tokenNumber).padStart(3, "0")}</h1>
-          <div className="mt-5 w-full max-w-2xl rounded-lg border border-amber-200 bg-white p-4 sm:p-5 text-left">
-            {createdOrder.items.map((item) => (
-              <div key={item.id} className="flex justify-between border-b border-amber-100 py-2 text-base sm:text-lg last:border-b-0">
-                <span>
-                  {item.quantity} x {item.name}
-                </span>
-                <strong>{formatRupees(item.unitPrice * item.quantity)}</strong>
-              </div>
-            ))}
+          <div className="receipt-card mt-5 flex min-h-0 w-full max-w-2xl flex-col rounded-lg border border-amber-200 bg-white p-4 sm:p-5 text-left">
+            <div className="receipt-items min-h-0 overflow-y-auto overscroll-contain">
+              {createdOrder.items.map((item) => (
+                <div key={item.id} className="flex justify-between gap-3 border-b border-amber-100 py-2 text-base sm:text-lg last:border-b-0">
+                  <span>{item.quantity} x {menuText(item.name)}</span>
+                  <strong className="whitespace-nowrap">{formatRupees(item.unitPrice * item.quantity)}</strong>
+                </div>
+              ))}
+            </div>
             <div className="mt-4 flex justify-between text-2xl font-bold">
               <span>{t("Total")}</span>
               <span>{formatRupees(createdOrder.total)}</span>
             </div>
           </div>
-          <p className="mt-6 text-3xl font-bold">{preview ? "Test checkout complete" : t("Estimated wait time: 8-12 minutes")}</p>
-          <p className="mt-2 text-2xl text-steel">Thank you. Made fresh, served fast.</p>
-          <p className="mt-6 rounded-full bg-white px-5 py-3 text-xl font-bold text-steel">
-            Returning home in {receiptCountdown}s
+          <p className="mt-6 text-3xl font-bold">{preview ? t("Test checkout complete") : t("Estimated wait time: 8-12 minutes")}</p>
+          <p className="mt-2 text-2xl text-steel">{t("Thank you. Made fresh, served fast.")}</p>
+          <button
+            type="button"
+            className="kiosk-action mt-6 flex w-full max-w-sm shrink-0 items-center justify-center gap-3 rounded-lg bg-ink px-5 py-4 text-2xl font-bold text-white"
+            onClick={reset}
+          >
+            <Home aria-hidden="true" size={26} />
+            {t("Home")}
+          </button>
+          <p role="timer" className="mt-3 text-xl font-bold tabular-nums text-steel">
+            {t("Returning home in {seconds}s").replace("{seconds}", String(receiptCountdown))}
           </p>
         </section>
       )}
 
-      {selectedItem && <ItemDetailModal item={selectedItem} onClose={() => setSelectedItem(null)} onAdd={addLine} />}
-      <CartDrawer
+      {selectedItem && <ItemDetailModal t={t} menuText={menuText} item={selectedItem} onClose={() => setSelectedItem(null)} onAdd={addLine} />}
+      <CartDrawer menuText={menuText}
         open={cartOpen}
+        total={totals.total}
         cart={cart}
         onClose={() => setCartOpen(false)}
         onQuantity={updateQuantity}
@@ -781,7 +894,7 @@ export default function Kiosk() {
         onInstructions={updateInstructions}
         onReview={() => {
           setCartOpen(false);
-          if (cart.length) setStep("review");
+          if (cart.length) { setToast("");setStep("review"); }
         }}
         t={t}
       />

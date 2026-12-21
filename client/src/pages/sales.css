@@ -209,31 +209,31 @@
   padding-inline: 14px;
   font-size: 14px;
 }
-.food-admin .revenue-chart {
-  text-align: center;
-  min-width: 0;
+.food-admin .sales-ranking {
+  list-style: none;
+  padding: 0;
+  margin: 18px 0 0;
+  display: grid;
+  gap: 16px;
+}
+.food-admin .sales-ranking li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 14px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.food-admin .sales-ranking li > div {
+  grid-column: 1/-1;
+  background: #eef2f7;
+  border-radius: 5px;
+}
+.food-admin .sales-ranking li > div > div {
+  height: 8px;
+  border-radius: inherit;
 }
 .food-admin .revenue-chart h2 {
-  margin-bottom: 24px;
-}
-.food-admin .revenue-chart p {
-  color: #047857;
-  font-weight: bold;
-  margin-top: 20px;
-  font-size: 14px;
-}
-.food-admin .chart-total {
-  width: fit-content;
-  margin: 0 2% 8px auto;
-  border-radius: 10px;
-  padding: 6px 16px;
-  background: #ecfdf5;
-  border: 1px solid #86efac;
-  color: #047857;
-  font-size: 14px;
-}
-.food-admin .chart-total b {
-  margin-left: 8px;
+  margin-bottom: 20px;
 }
 .food-admin .food-sales .recharts-wrapper {
   font-size: 13px;
@@ -241,9 +241,7 @@
 .food-admin .monthly-plot {
   height: 265px;
 }
-.food-admin .trend-plot {
-  height: 325px;
-}
+
 .food-admin .food-sales .empty-note {
   padding: 26px;
   text-align: center;
@@ -266,24 +264,34 @@
   .food-admin .food-sales .graphical legend {
     margin-bottom: 20px;
   }
-  .food-admin .revenue-chart:has(.chart-total) {
-    padding: 30px 8%;
-  }
+
   .food-admin .food-sales .graphical:has(input[type="date"]) {
     grid-template-columns: minmax(0, 1fr) auto minmax(480px, 1.1fr);
   }
 }
 @media (max-width: 1449px) {
   .food-admin .report-summary > div {
-    flex: 1 0 24%;
+    flex: 1 0 16%;
+    padding-inline: 12px;
   }
   .food-admin .report-summary > div:first-child {
     flex-basis: 100%;
     border-bottom: 1px solid var(--line);
     padding-bottom: 10px;
   }
+  .food-admin .report-summary > div:nth-child(2) {
+    border-left: none;
+  }
   .food-admin .food-sales .report-form legend {
     display: none;
+  }
+}
+@media (min-width: 751px) and (max-width: 1140px) {
+  .food-admin .report-summary > div {
+    flex-basis: 32%;
+  }
+  .food-admin .report-summary > div:nth-child(5) {
+    border-left: none;
   }
 }
 @media (max-width: 750px) {
@@ -367,8 +375,7 @@
   .food-admin .food-sales .recharts-wrapper {
     font-size: 12px;
   }
-  .food-admin .monthly-plot,
-  .food-admin .trend-plot {
+  .food-admin .monthly-plot {
     height: 225px;
   }
 }

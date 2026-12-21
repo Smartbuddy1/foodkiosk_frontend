@@ -34,7 +34,6 @@ const pages = [
   "Kiosks",
   "Report",
   "Analytics",
-  "Alerts",
   "Kiosk Updates",
 ];
 const hash = (page: string) =>
@@ -43,6 +42,7 @@ const current = () =>
   pages.find((p) => hash(p) === location.hash) || "Dashboard";
 type Summary = {
   restaurants: Client[];
+  asOf?: string;
   trend: { date: string; revenue: number }[];
   revenue: number;
 };
@@ -103,9 +103,6 @@ export default function SuperAdmin() {
     client.projects.map((p) => ({ ...p, client })),
   );
   const projectOwners = new Set(projects.map((p) => p.restaurantId)).size;
-  const alerts = devices.filter(
-    (k) => k.status === "Offline" || k.updateStatus === "Update failed",
-  );
   const lookup = { search, update: setSearch };
   const matches = (...fields: unknown[]) =>
     fields.join(" ").toLowerCase().includes(search.trim().toLowerCase());
@@ -126,7 +123,7 @@ export default function SuperAdmin() {
       title="Super Admin"
       current={page}
       pages={pages}
-      alerts={alerts.length}
+      fleet
       onPage={go}
     >
       {error && (
@@ -149,7 +146,7 @@ export default function SuperAdmin() {
                 <PortalMetric
                   label="Total Clients"
                   value={clients.length}
-                  detail={clients.length + " registered"}
+                  detail={clients.filter(c=>c.isActive).length + " active"}
                   icon={Activity}
                   color="#2563eb"
                 />
@@ -229,7 +226,7 @@ export default function SuperAdmin() {
                 </div>
               </section>
               <FleetCharts
-                trend={data.trend}
+                asOf={data.asOf} trend={data.trend}
                 statuses={devices.map((k) => k.status)}
               />
             </>
@@ -396,48 +393,6 @@ export default function SuperAdmin() {
                       >
                         {service(k)}
                       </Actions>,
-                    ],
-                  }))}
-              />
-            </>
-          )}
-          {page === "Alerts" && (
-            <>
-              <Toolbar
-                title="Alerts"
-                hint="Offline kiosks, printer issues and failed update checks."
-                {...lookup}
-              >
-                <button className="primary-button" onClick={load}>
-                  Refresh
-                </button>
-              </Toolbar>
-              <List
-                columns={[
-                  "Client",
-                  "Kiosk ID",
-                  "Name",
-                  "Issue",
-                  "Last seen (IST)",
-                  "Actions",
-                ]}
-                empty={empty || "No active alerts."}
-                rows={alerts
-                  .filter((k) =>
-                    matches(k.name, code(k), k.issue, k.restaurant.name),
-                  )
-                  .map((k) => ({
-                    id: k.id,
-                    cells: [
-                      k.restaurant.name,
-                      code(k),
-                      k.name,
-                      k.issue ||
-                        (k.updateStatus === "Update failed"
-                          ? k.updateStatus
-                          : k.status),
-                      date(k.lastSeen),
-                      service(k),
                     ],
                   }))}
               />

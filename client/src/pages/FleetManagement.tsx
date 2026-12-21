@@ -1,3 +1,4 @@
+import { statusColors } from "./chartData";
 import { appPath } from "../lib/appPath";
 import { useState, type ReactNode } from "react";
 import { SquarePen, Trash2, Check, Copy, Activity, Search } from "lucide-react";
@@ -57,9 +58,8 @@ export function api<T = void>(url: string, method = "GET", data?: unknown) {
 export function Status({ text }: { text: string }) {
   return (
     <span
-      className={
-        "status-dot " + (["Online", "Active"].includes(text) ? "up" : "")
-      }
+      className={text === "Active" ? "status-dot up" : "status-dot"}
+      style={{ "--status-color": statusColors.get(text) } as React.CSSProperties}
     >
       {text.toLowerCase()}
     </span>
@@ -339,7 +339,7 @@ export function FleetEditor({
               </p>
               <div>
                 Status <Status text={kiosk.status} />
-                <p>{kiosk.issue}</p>
+                {kiosk.issue && kiosk.issue !== kiosk.status && <p>{kiosk.issue}</p>}
               </div>
               <div>
                 Last seen (IST)<p>{date(kiosk.lastSeen)}</p>
@@ -348,14 +348,14 @@ export function FleetEditor({
                 Agent version<p>{kiosk.agentVersion || "No check-in"}</p>
               </div>
               <div>
-                Update status<p>{kiosk.updateStatus || "Unknown"}</p>
+                Update status<p>{kiosk.agentVersion?.endsWith("-pilot") && kiosk.updateStatus === "Development" ? "Pilot · Website updates only" : kiosk.updateStatus || "Unknown"}</p>
               </div>
               <button
                 disabled={
                   busy ||
                   kiosk.status === "Disabled" ||
                   kiosk.updateStatus === "Check requested" ||
-                  kiosk.updateStatus === "Development"
+                  (kiosk.updateStatus === "Development" && !kiosk.agentVersion?.endsWith("-pilot"))
                 }
                 type="button"
                 className="secondary-button"
@@ -372,7 +372,7 @@ export function FleetEditor({
                   }
                 }}
               >
-                Check for updates
+                {kiosk.agentVersion?.endsWith("-pilot") ? "Check website update" : "Check for updates"}
               </button>
               {clients.find((c) => c.id === kiosk.restaurantId)?.isActive && (
                 <a

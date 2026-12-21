@@ -18,7 +18,7 @@ declare global {
   interface Window {
     foodDevice?: {
       upiQr?: boolean;
-      idleUpdate?(): Promise<void>;
+      idleUpdate?(): Promise<boolean | void>;
       status(): Promise<{ issue: string | null; restaurantId: string }>;
       payment(
         action: "quote",
