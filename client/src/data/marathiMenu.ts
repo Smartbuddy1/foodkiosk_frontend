@@ -1,11 +1,5 @@
-// Translate sample categories, descriptions and options. Keep product names as entered.
+// Only sample descriptions and allergen information are localized.
 const menu: Record<string, string> = {
-  Burgers: "बर्गर",
-  Wraps: "रॅप्स",
-  Sides: "सोबतचे पदार्थ",
-  Drinks: "पेये",
-  Combos: "कॉम्बो",
-  Desserts: "गोड पदार्थ",
   "Double house-blend grilled patties with vintage cheddar, caramelised onions, hand-pickled gherkins, fresh crunch lettuce, and house signature sauce.":
     "दोन ग्रिल्ड पॅटी, चेडर चीज, परतलेला कांदा, लोणच्यातील काकडी, कुरकुरीत लेट्यूस आणि खास सॉस.",
   "Crisp artisanal vegetable patty, infused with wild truffle mayo, vine-ripened tomatoes, and wild rocket.":
@@ -22,25 +16,9 @@ const menu: Record<string, string> = {
     "तुमच्या आवडीचा सिग्नेचर बर्गर, सी सॉल्ट फ्राइज आणि खास कोला.",
   "Gourmet soft-serve vanilla bean ice cream loaded with warm Belgian chocolate fudge and toasted almond shavings.":
     "व्हॅनिला आइस्क्रीमवर गरम बेल्जियन चॉकलेट फज आणि भाजलेल्या बदामाचे काप.",
-  Regular: "नियमित",
-  Medium: "मध्यम",
-  Large: "मोठा",
-  "Large Meal": "मोठी मील",
   gluten: "ग्लुटेन",
   dairy: "दुग्धजन्य पदार्थ",
   egg: "अंडे",
-  "Extra Patty": "अतिरिक्त पॅटी",
-  "Cheese Slice": "चीज स्लाइस",
-  "Smoky Sauce": "स्मोकी सॉस",
-  "Extra Sauce": "अतिरिक्त सॉस",
-  "Extra Paneer": "अतिरिक्त पनीर",
-  Cheese: "चीज",
-  "Extra Chicken": "अतिरिक्त चिकन",
-  "Peri Peri Mix": "पेरी पेरी मसाला",
-  "Cheese Dip": "चीज डिप",
-  "Peri Peri Fries": "पेरी पेरी फ्राइज",
-  "Extra Chocolate": "अतिरिक्त चॉकलेट",
-  "Nut Crunch": "नट क्रंच",
 };
 
 export function marathiMenu(text: string) {

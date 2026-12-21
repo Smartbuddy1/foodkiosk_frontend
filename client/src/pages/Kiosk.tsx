@@ -105,13 +105,11 @@ function getLineUnitPrice(line: CartLine) {
 function toOrderInput(
   cart: CartLine[],
   orderType: OrderType,
-  paymentMethod: "upi",
-  promoCode: string
+  paymentMethod: "upi"
 ): OrderInput {
   return {
     orderType,
     paymentMethod,
-    promoCode: promoCode.trim() || undefined,
     items: cart.map((line) => ({
       menuItemId: line.item.id,
       quantity: line.quantity,
@@ -283,7 +281,7 @@ function ItemDetailModal({
                     }`}
                     onClick={() => setVariantId(candidate.id)}
                   >
-                    {menuText(candidate.label)}
+                    <span translate="no">{candidate.label}</span>
                     <span className="block text-sm text-steel">{formatRupees(item.price + candidate.priceDelta)}</span>
                   </button>
                 ))}
@@ -308,7 +306,7 @@ function ItemDetailModal({
                         )
                       }
                     >
-                      {menuText(addon.label)}
+                      <span translate="no">{addon.label}</span>
                       <span className="block text-sm text-steel">+{formatRupees(addon.price)}</span>
                     </button>
                   ))}
@@ -409,7 +407,6 @@ function ItemDetailModal({
 }
 
 function CartDrawer({
-  menuText,
   open,
   total,
   cart,
@@ -420,7 +417,6 @@ function CartDrawer({
   onReview,
   t
 }: {
-  menuText: Translate;
   open: boolean;
   total: number;
   cart: CartLine[];
@@ -449,8 +445,8 @@ function CartDrawer({
                 <ProductPhoto className="h-24 w-24 rounded-md object-cover" src={line.item.imageUrl} />
                 <div className="min-w-0 flex-1">
                   <h3 translate="no" className="text-xl font-bold">{line.item.name}</h3>
-                  <p className="text-sm text-steel">
-                    {line.variantLabel ? menuText(line.variantLabel) : t("Regular")} {line.addons.length ? `+ ${line.addons.map((a) => menuText(a.label)).join(", ")}` : ""}
+                  <p translate="no" className="text-sm text-steel">
+                    {line.variantLabel || "Regular"} {line.addons.length ? `+ ${line.addons.map((a) => a.label).join(", ")}` : ""}
                   </p>
                   <p className="font-bold">{formatRupees(getLineUnitPrice(line) * line.quantity)}</p>
                 </div>
@@ -515,7 +511,6 @@ export default function Kiosk() {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [selectedItem, setSelectedItem] = useState<MenuItemDto | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
-  const [promoCode, setPromoCode] = useState("");
   const paymentMethod = "upi";
   const [paymentError, setPaymentError] = useState("");
   const [qrError,setQrError]=useState("");
@@ -582,7 +577,6 @@ export default function Kiosk() {
     setCart([]);
     setSearch("");
     setCartOpen(false);
-    setPromoCode("");
     setQrError("");
     setPaymentError("");
     setProcessing(false);
@@ -648,8 +642,9 @@ export default function Kiosk() {
       const searchMatch =
         !query ||
         item.name.toLowerCase().includes(query) ||
-        [item.description, item.category?.name].some(value => value &&
-          (value.toLowerCase().includes(query) || menuText(value).toLowerCase().includes(query)));
+        item.category?.name.toLowerCase().includes(query) ||
+        item.description.toLowerCase().includes(query) ||
+        menuText(item.description).toLowerCase().includes(query);
       return categoryMatch && searchMatch;
     });
   }, [activeCategory, items, search, menuText]);
@@ -658,10 +653,9 @@ export default function Kiosk() {
     () =>
       estimateTotals(
         cart.map((line) => ({ item: line.item, quantity: line.quantity, unitPrice: getLineUnitPrice(line) })),
-        orderType,
-        promoCode
+        orderType
       ),
-    [cart, orderType, promoCode]
+    [cart, orderType]
   );
 
   const [quote,setQuote]=useState<typeof estimated|null>(null);
@@ -671,12 +665,12 @@ export default function Kiosk() {
     if (preview) return;
     let active=true;
     const timer=setTimeout(()=>{
-      window.foodDevice?.payment("quote",toOrderInput(cart,orderType,paymentMethod,promoCode))
+      window.foodDevice?.payment("quote",toOrderInput(cart,orderType,paymentMethod))
         .then(value=>{if(active){setQuote(value);setPaymentError("")}})
         .catch(e=>{if(active)setPaymentError(e.message)});
     },250);
     return ()=>{active=false;clearTimeout(timer)};
-  },[step,cart,promoCode,orderType,paymentMethod]);
+  },[step,cart,orderType,paymentMethod]);
   const totals=quote ?? estimated;
 
   useEffect(() => {
@@ -714,7 +708,7 @@ export default function Kiosk() {
     try{
       const payment=preview?{
         id:"demo-"+Date.now(),amount:Math.round(totals.total*100),expiresAt:Date.now()+180000,imageUrl:""
-      }:await checkout(toOrderInput(cart,orderType,paymentMethod,promoCode));
+      }:await checkout(toOrderInput(cart,orderType,paymentMethod));
       setQr(payment);
     }catch(error){
       setQrError(error instanceof Error?error.message:"Unable to create UPI QR");
@@ -798,7 +792,7 @@ export default function Kiosk() {
                 </div>
                 <MenuSearch t={t} marathi={language==="Marathi"} value={search} onChange={setSearch} label={t("Search")} />
               </div>
-              <div className="menu-categories flex gap-2 overflow-x-auto pb-1 scrollbar-soft">{[{id:"all" as const,name:"All"},...categories].map(c=><button key={c.id} className={`shrink-0 rounded-md px-5 font-bold ${activeCategory===c.id?"bg-ink text-white":"bg-white text-ink"}`} onClick={()=>setActiveCategory(c.id)}>{c.id === "all" ? t("All") : menuText(c.name)}</button>)}</div>
+              <div translate="no" className="menu-categories flex gap-2 overflow-x-auto pb-1 scrollbar-soft">{[{id:"all" as const,name:"All"},...categories].map(c=><button key={c.id} className={`shrink-0 rounded-md px-5 font-bold ${activeCategory===c.id?"bg-ink text-white":"bg-white text-ink"}`} onClick={()=>setActiveCategory(c.id)}>{c.id === "all" ? t("All") : c.name}</button>)}</div>
             </div>
           </header>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-label={t("Menu items")}>
@@ -841,10 +835,10 @@ export default function Kiosk() {
                     <img className="hidden rounded-md object-cover" src={line.item.imageUrl} alt="" />
                     <div className="min-w-0 flex-1">
                       <h2 translate="no" className="text-lg sm:text-2xl font-bold">{line.item.name}</h2>
-                      <p className="text-sm sm:text-base text-steel">
-                        {line.quantity} x {line.variantLabel ? menuText(line.variantLabel) : t("Regular")}
+                      <p translate="no" className="text-sm sm:text-base text-steel">
+                        {line.quantity} x {line.variantLabel || "Regular"}
                       </p>
-                      {line.addons.length > 0 && <p className="text-sm sm:text-base text-steel">{line.addons.map((a) => menuText(a.label)).join(", ")}</p>}
+                      {line.addons.length > 0 && <p translate="no" className="text-sm sm:text-base text-steel">{line.addons.map((a) => a.label).join(", ")}</p>}
                       {line.removeIngredients.length > 0 && <p className="text-sm sm:text-base text-steel">{t("Remove")} {line.removeIngredients.map(t).join(", ")}</p>}
                     </div>
                     <strong className="text-lg sm:text-2xl">{formatRupees(getLineUnitPrice(line) * line.quantity)}</strong>
@@ -853,16 +847,6 @@ export default function Kiosk() {
               ))}
             </div>
             <aside className="rounded-lg border border-amber-200 bg-white p-5">
-              <label className="mb-2 block text-lg font-bold" htmlFor="promo">
-                {t("Coupon")}
-              </label>
-              <input
-                id="promo"
-                className="mb-4 h-14 w-full rounded-md border border-amber-200 px-4 outline-none focus:border-ember"
-                value={promoCode}
-                onChange={(event) => setPromoCode(event.target.value.toUpperCase())}
-                placeholder="WELCOME10"
-              />
               {(paymentError || qrError) && <p className="mb-3 text-red-700" role="alert">{t(paymentError || qrError)}</p>}
               <TotalsTable totals={totals} t={t} />
               <button
@@ -925,7 +909,7 @@ export default function Kiosk() {
       )}
 
       {selectedItem && <ItemDetailModal t={t} menuText={menuText} item={selectedItem} onClose={() => setSelectedItem(null)} onAdd={addLine} />}
-      <CartDrawer menuText={menuText}
+      <CartDrawer
         open={cartOpen}
         total={totals.total}
         cart={cart}

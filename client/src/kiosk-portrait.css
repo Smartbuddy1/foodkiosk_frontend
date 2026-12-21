@@ -122,7 +122,6 @@
   }
   .review-items img { display: block; width: 7rem; height: 7rem; }
   .review-body aside { padding: 1.5rem; }
-  .review-body input { font-size: 1.2rem; }
   .review-body [role="alert"] { max-height: 12dvh; overflow-y: auto; }
   .review-totals { font-size: 1.25rem; line-height: 1.5; font-variant-numeric: tabular-nums; }
   .review-totals > div + div { margin-top: .8rem; }

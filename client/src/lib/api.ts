@@ -57,7 +57,6 @@ export type OrderInput = {
   orderType: OrderType;
   paymentMethod: "upi";
   notes?: string;
-  promoCode?: string;
   items: Array<{
     menuItemId: number;
     quantity: number;

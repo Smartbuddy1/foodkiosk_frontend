@@ -18,10 +18,11 @@ ordering when its agent is offline. Use the regular build for this setup.
 
 Select **मराठी** after **Tap to Order** for Marathi controls, search,
 order review, UPI instructions and the on-screen token. The on-screen
-keyboard also switches to English. Product names stay as entered in all
-languages, from the menu to the receipt. The sample menu translates
-categories, descriptions and options. **Back** on the language screen
-returns to the welcome screen and clears the language selection.
+keyboard also switches to English. Category, product, size and add-on names
+always match the catalog. Only sample descriptions and allergen details
+are translated within the catalog. **Back** on the language screen returns
+to the welcome screen and clears the language selection. Kiosk checkout
+goes directly from order review to payment without asking for a coupon.
 
 Dashboard charts use the last seven Indian calendar days and the latest
 device check-in. Analytics groups paid orders by day or month through

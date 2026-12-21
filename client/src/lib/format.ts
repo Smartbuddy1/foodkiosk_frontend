@@ -24,8 +24,7 @@ export function statusTone(status: OrderStatus) {
 
 export function estimateTotals(
   lines: Array<{ item: MenuItemDto; quantity: number; unitPrice: number }>,
-  orderType: OrderType,
-  promoCode?: string
+  orderType: OrderType
 ) {
   const subtotal = lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
   const tax = lines.reduce((sum, line) => {
@@ -33,13 +32,11 @@ export function estimateTotals(
     return sum + line.unitPrice * line.quantity * getTaxRateForCategory(category);
   }, 0);
   const packagingCharge = orderType === "takeaway" ? DEFAULT_PACKAGING_CHARGE : 0;
-  const discount =
-    promoCode?.toUpperCase() === "WELCOME10" && subtotal >= 199 ? Math.min(subtotal * 0.1, subtotal) : 0;
   return {
     subtotal,
     tax,
     packagingCharge,
-    discount,
-    total: Math.max(subtotal + tax + packagingCharge - discount, 0)
+    discount: 0,
+    total: Math.max(subtotal + tax + packagingCharge, 0)
   };
 }
