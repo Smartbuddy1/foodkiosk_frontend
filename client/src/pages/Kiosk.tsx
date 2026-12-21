@@ -10,6 +10,7 @@ import type { MenuItemDto, OrderDto, OrderType } from "@food/shared";
 import { api, type OrderInput } from "../lib/api";
 import { estimateTotals, formatRupees } from "../lib/format";
 import UpiPayment from "./UpiPayment";
+import TokenPickup from "./TokenPickup";
 import {checkout,recoverPayment,savedQr,clearQr,type UpiQr} from "../lib/checkout";
 import type { CategoryDto } from "@food/shared";
 import { IdleMedia } from "./IdleMedia";
@@ -533,6 +534,7 @@ function KioskFlow() {
   const [qrError,setQrError]=useState("");
   const [processing, setProcessing] = useState(false);
   const [createdOrder, setCreatedOrder] = useState<Receipt | null>(null);
+  const tokenLabel = createdOrder ? "#" + String(createdOrder.tokenNumber).padStart(3, "0") : "";
   const [receiptCountdown, setReceiptCountdown] = useState(RECEIPT_SECONDS);
   const [toast, setToast] = useState("");
 
@@ -920,7 +922,8 @@ function KioskFlow() {
       {step === "receipt" && createdOrder && (
         <section className="page-transition kiosk-receipt mx-auto flex min-h-dvh max-w-5xl flex-col items-center justify-center px-4 sm:px-5 py-8 text-center">
           <p className="text-xl sm:text-2xl font-bold text-steel">{preview ? t("Test token") : t("Order Token")}</p>
-          <h1 className="text-[80px] sm:text-[120px] font-bold leading-none text-ember">#{String(createdOrder.tokenNumber).padStart(3, "0")}</h1>
+          <h1 className="text-[80px] sm:text-[120px] font-bold leading-none text-ember">{tokenLabel}</h1>
+          <TokenPickup token={tokenLabel} preview={preview} deviceIssue={device.issue} t={t} />
           <div className="receipt-card mt-5 flex min-h-0 w-full max-w-2xl flex-col rounded-lg border border-amber-200 bg-white p-4 sm:p-5 text-left">
             <div className="receipt-items min-h-0 overflow-y-auto overscroll-contain">
               {createdOrder.items.map((item) => (

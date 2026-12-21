@@ -1,6 +1,11 @@
 export const translations: Record<string, Record<string, string>> = {
   Marathi: {
     Home: "मुख्य स्क्रीन",
+    "Collect your token": "तुमचे टोकन घ्या",
+    "Take your slip from the kiosk printer.": "किऑस्कच्या प्रिंटरमधून पावती घ्या.",
+    "Demo only. No paper token will print.": "ही चाचणी आहे. टोकन छापले जाणार नाही.",
+    "Keep your token number": "टोकन क्रमांक लक्षात ठेवा",
+    "Show this number to a staff member.": "हा क्रमांक कर्मचाऱ्यांना दाखवा.",
     "Select Language": "भाषा निवडा",
     "Choose Order Type": "ऑर्डरचा प्रकार निवडा",
     Back: "मागे",
@@ -99,6 +104,14 @@ export const translations: Record<string, Record<string, string>> = {
   },
   Hindi: {
     Home: "होम",
+    "Test token": "टेस्ट टोकन",
+    "Test checkout complete": "टेस्ट ऑर्डर पूरा हुआ",
+    "Thank you. Made fresh, served fast.": "धन्यवाद! फिर आइए।",
+    "Collect your token": "अपना टोकन लें",
+    "Take your slip from the kiosk printer.": "कियोस्क के प्रिंटर से पर्ची लें।",
+    "Demo only. No paper token will print.": "यह डेमो है। टोकन प्रिंट नहीं होगा।",
+    "Keep your token number": "अपना टोकन नंबर याद रखें",
+    "Show this number to a staff member.": "यह नंबर स्टाफ को दिखाएँ।",
     "Added to cart": "कार्ट में जोड़ा गया",
     "Returning home in {seconds}s": "{seconds} सेकंड में होम स्क्रीन खुलेगी",
     Checkout: "ऑर्डर देखें",
