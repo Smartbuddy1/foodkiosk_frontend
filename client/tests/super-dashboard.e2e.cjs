@@ -61,6 +61,15 @@ async function run() {
     });
     const shot = async (name, fullPage = false) => {
       await p.waitForTimeout(320);
+      const totals = p.getByRole("region", { name: "Account totals" });
+      assert.deepEqual(await totals.locator(".metric-title").allTextContents(), [
+        "Total Clients", "Total Projects", "Total Kiosks", "Paid Revenue",
+      ]);
+      const cards = await totals.boundingBox();
+      const actions = await p.getByRole("region", { name: "Quick actions" }).boundingBox();
+      const charts = await p.locator(".overview-charts").boundingBox();
+      assert.ok(cards.y + cards.height <= actions.y, name + " totals above shortcuts");
+      assert.ok(actions.y + actions.height <= charts.y, name + " shortcuts above charts");
       if (process.env.FOOD_DASHBOARD_PREVIEWS)
         await p.screenshot({
           path: path.join(process.env.FOOD_DASHBOARD_PREVIEWS, name + ".png"),

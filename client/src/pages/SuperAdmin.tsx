@@ -152,35 +152,6 @@ export default function SuperAdmin() {
         <>
           {page === "Dashboard" && (
             <>
-              <section className="quick-actions-grid" aria-label="Quick actions">
-                {([
-                  ["Client", "Add Client", "Register a new client profile", UserPlus],
-                  ["Project", "New Project", "Create a project and assign sites", CirclePlus],
-                  ["Kiosk", "Assign Machine", "Link machines to active clients", Monitor],
-                ] as const).map(([kind, title, hint, Icon]) => (
-                  <button
-                    type="button"
-                    key={kind}
-                    className="quick-action-card"
-                    aria-label={title}
-                    onClick={() => setEditor({ kind })}
-                  >
-                    <span className="quick-action-icon-box">
-                      <Icon size={30} aria-hidden />
-                    </span>
-                    <div>
-                      <h3>{title}</h3>
-                      <p>{hint}</p>
-                    </div>
-                    <ArrowRight size={24} aria-hidden />
-                  </button>
-                ))}
-              </section>
-              <DashboardCharts
-                asOf={data.asOf}
-                trend={data.trend}
-                statuses={devices.map((k) => k.status)}
-              />
               <section className="metrics-grid" aria-label="Account totals">
                 <PortalMetric
                   label="Total Clients"
@@ -222,6 +193,35 @@ export default function SuperAdmin() {
                   color="#047857"
                 />
               </section>
+              <section className="quick-actions-grid" aria-label="Quick actions">
+                {([
+                  ["Client", "Add Client", "Register a new client profile", UserPlus],
+                  ["Project", "New Project", "Create a project and assign sites", CirclePlus],
+                  ["Kiosk", "Assign Machine", "Link machines to active clients", Monitor],
+                ] as const).map(([kind, title, hint, Icon]) => (
+                  <button
+                    type="button"
+                    key={kind}
+                    className="quick-action-card"
+                    aria-label={title}
+                    onClick={() => setEditor({ kind })}
+                  >
+                    <span className="quick-action-icon-box">
+                      <Icon size={30} aria-hidden />
+                    </span>
+                    <div>
+                      <h3>{title}</h3>
+                      <p>{hint}</p>
+                    </div>
+                    <ArrowRight size={24} aria-hidden />
+                  </button>
+                ))}
+              </section>
+              <DashboardCharts
+                asOf={data.asOf}
+                trend={data.trend}
+                statuses={devices.map((k) => k.status)}
+              />
             </>
           )}
           {page === "Clients" && (
