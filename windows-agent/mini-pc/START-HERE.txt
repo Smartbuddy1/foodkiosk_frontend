@@ -1,0 +1,34 @@
+FOOD KIOSK   /   MINI PC   /   WINDOWS 10 OR 11 x64
+
+1. Copy the full ZIP to the Mini PC. Choose Extract All. Open the
+   extracted folder using the Windows account that will run the kiosk.
+   Connect the internet and set the screen to portrait.
+2. Install the receipt printer's Windows driver and print a test page.
+   Set the correct receipt printer as default if several are connected.
+3. Double-click SETUP.bat and choose 1. No administrator password, web
+   address, database access or payment key belongs in Food Kiosk setup.
+4. On the Connect kiosk screen enter only the Kiosk ID and one-time
+   10-digit Kiosk Passcode from Super Admin. Keep any leading zeroes.
+   The passcode works once within 24 hours. Choose Connect kiosk.
+5. Confirm Kiosks > Service shows Online. Confirm a receipt prints and
+   the kiosk starts again after Windows sign-in before serving customers.
+
+VERIFY-SETUP.bat checks the installer copy and recent Windows blocks
+without installing, pairing, printing or making a payment. A file match
+does not guarantee that Windows will allow the app to open.
+
+This is the unsigned pilot. Windows checks the installer and the app
+on each PC. If Smart App Control blocks either, leave protection on,
+stop here and request a signed release. Do not enter a passcode elsewhere.
+If Windows blocks a setup file, record the file name shown by Windows.
+
+Existing installation
+  Wait for all orders and print jobs to finish. Close the kiosk before
+  reinstalling. An existing paired profile is kept under the same Windows
+  account. UNINSTALL.bat opens Windows Installed apps for removal.
+  For an expired code, use Super Admin > Kiosks > Service > Set ID and
+  passcode. This revokes the previous pairing. Reopen Configure kiosk in
+  Start if needed. Never share a paired profile between machines.
+
+Website and menu updates work with this pilot. Windows executable updates
+require a separate signed agent. Keep this ZIP with the installer operator.

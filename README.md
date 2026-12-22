@@ -201,6 +201,21 @@ preserves order history. Open Configure kiosk from Windows Start to pair again.
   The pilot build script takes -MakeNSIS with the path to makensis.exe.
   The unsigned pilot and signed production build use separate app identities.
 
+To package a completed Windows pilot for an operator, run this from
+`windows-agent` in PowerShell. Choose an empty output location.
+
+```powershell
+.\mini-pc\New-MiniPCkit.ps1 -PilotDirectory .\release\pilot -Destination ([Environment]::GetFolderPath('Desktop'))
+```
+
+Copy the entire Mini PC ZIP and extract it under the kiosk operator's
+Windows account. Open `SETUP.bat` and choose 1. The menu checks the original
+installer's SHA-256 and looks for recent Windows Code Integrity blocks.
+`VERIFY-SETUP.bat` performs only those checks. A checksum verifies the copy,
+not the publisher. If Windows blocks the unsigned pilot, leave protection
+on and use a trusted signed release. The operator enters the Kiosk ID and
+passcode in the app after setup. No credentials go into the ZIP.
+
 On a Windows pilot, **Kiosks > Service > Check website update** requests a
 refresh of the deployed web app. The kiosk checks for requests every 30
 seconds on the welcome screen and looks for a new web build every five
