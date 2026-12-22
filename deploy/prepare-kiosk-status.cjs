@@ -23,9 +23,13 @@ function replaceBlock(begin, end) {
   const [first,last] = range(old);
   old = old.slice(0,first) + current.slice(...range(current)) + old.slice(last);
 }
+old = old.replace("  const [menuReady,setMenuReady]=useState(hostedDemo);",
+  "  const [menuReady,setMenuReady]=useState(hostedDemo);\n  const loadedMenu = useRef(hostedDemo);");
+if (!old.includes("const loadedMenu = useRef(")) throw Error("Missing menu state.");
 replaceBlock('  useEffect(()=>{\n    let live=true;\n    if (preview) return;\n', '  // An edit takes effect');
 replaceBlock("  const issue=device.issue", "\n  useEffect(");
 replaceBlock('      {issue && ', '\n      {(step==="welcome" || step==="menu") && toast');
+replaceBlock('        <section className="page-transition kiosk-welcome', '          <footer className="welcome-footer">');
 replaceBlock('            <div className="kiosk-products', '\n          </div>\n          {cart.length > 0 && (');
 // Request the review total immediately. Keep the existing quote calculation.
 old = old.replace("    },250);", "    },0);");
@@ -38,7 +42,7 @@ if (!old.includes("data-kiosk-status") || !old.includes("!issue && (paymentError
 fs.writeFileSync(path.join(stage,file),old);
 for (const name of [
   "lib/api.ts", "utils/translations.ts", "index.css", "kiosk-portrait.css",
-  "pages/Admin.tsx", "pages/AdminShell.tsx", "pages/ClientDashboard.tsx",
+  "pages/IdleMedia.tsx", "pages/Updates.tsx", "pages/Admin.tsx", "pages/AdminShell.tsx", "pages/ClientDashboard.tsx",
   "pages/DashboardActions.tsx", "pages/DashboardCharts.tsx", "pages/Devices.tsx",
   "pages/Products.tsx", "pages/SuperAdmin.tsx", "pages/dashboard.css", "pages/management.css",
 ]) {

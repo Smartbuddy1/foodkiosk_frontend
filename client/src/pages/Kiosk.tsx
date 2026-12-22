@@ -529,6 +529,7 @@ function KioskFlow() {
   const beginSaver=useCallback(()=>showSaver(true),[]);
   const [device,setDevice]=useState<{issue:string|null;restaurantId:string;kioskId?:string}>({issue:preview ? null : "Checking kiosk",restaurantId:previewClient,kioskId:previewId});
   const [menuReady,setMenuReady]=useState(hostedDemo);
+  const loadedMenu = useRef(hostedDemo);
   const [recovering,setRecovering]=useState(!preview && !!sessionStorage.getItem("food-pending-signature"));
   useEffect(()=>{
     if(!recovering) return;
@@ -606,16 +607,18 @@ function KioskFlow() {
     let live=true;
     if (preview) return;
     let missed = 0;
+    let starting = true;
     let timer: number;
     const check=async()=>{
       try {
         const status=await window.foodDevice?.status();
         missed = 0;
+        starting = status?.issue === "Checking kiosk";
         if(live) setDevice(status ?? {issue:"Kiosk agent offline",restaurantId:""});
       } catch {
         if(live && ++missed >= 2) setDevice({issue:"Kiosk agent offline",restaurantId:""});
       }
-      if(live) timer=window.setTimeout(check,missed ? 750 : 2000);
+      if(live) timer=window.setTimeout(check,missed ? 750 : starting ? 350 : 2000);
     };
     void check();
     return ()=>{live=false;clearTimeout(timer)};
@@ -643,6 +646,7 @@ function KioskFlow() {
         setActiveCategory(id=>c.categories.some(cat=>cat.id===id) ? id : "all");
         setItems(i.items.map(item=>({...item,imageUrl:photoUrl(item.imageUrl)})));
         failures = 0;
+        loadedMenu.current = true;
         setMenuReady(true);
       } catch (error) {
         if(!live) return;
@@ -670,6 +674,11 @@ function KioskFlow() {
     }
   },[items,menuReady,cart,selectedItem,safeToReset,step]);
   const issue=device.issue || (!menuReady ? "Loading menu" : "");
+  // Language and service selection do not need menu data. Keep ordering
+  // blocked until both the device and its own menu have actually checked in.
+  const starting = (device.issue === "Checking kiosk" && !!window.foodDevice) ||
+    (!loadedMenu.current && !device.issue && !!device.restaurantId && !menuReady);
+  const selecting = starting && (step === "language" || step === "orderType");
   // Older agents can send both a generic prefix and the actual reason.
   const reason = issue.replace(/^(?:Kiosk offline\s*\u00b7\s*)+/i, "").trim();
   const serviceMessage = /^(?:Internet|Kiosk) offline$/i.test(reason)
@@ -792,7 +801,7 @@ function KioskFlow() {
   return (
     <main lang={languages[language].code} className="kiosk min-h-dvh bg-cream font-cambria text-ink">
       {recovering && <div role="status" className="fixed inset-0 z-50 grid place-content-center bg-white p-8 text-center text-3xl">{t("Confirming your payment. Your token will appear here.")}</div>}
-      {issue && !recovering && <div role="status" aria-atomic="true" data-kiosk-status="" className={"fixed z-40 bg-white text-center text-ink p-5 shadow-kiosk " + (step==="welcome" || step==="receipt" || step==="payment" || processing ? "top-2 right-2 rounded-lg" : "inset-0 grid place-content-center text-4xl")}>{t(serviceMessage)}</div>}
+      {issue && !recovering && <div role="status" aria-atomic="true" data-kiosk-status="" className={"fixed z-40 bg-white text-center text-ink p-5 shadow-kiosk " + (step==="welcome" || selecting || step==="receipt" || step==="payment" || processing ? "top-2 right-2 rounded-lg" : "inset-0 grid place-content-center text-4xl")}>{t(serviceMessage)}</div>}
       {(step==="welcome" || step==="menu") && toast && <div className="pointer-events-none fixed left-1/2 top-5 z-50 -translate-x-1/2 rounded-md bg-ink px-5 py-3 text-white shadow-kiosk">{t(toast)}</div>}
 
       {canShowSaver && saver && brand && <IdleMedia brand={brand} close={()=>showSaver(false)} start={()=>{showSaver(false);setStep("language")}}/>}
@@ -805,7 +814,7 @@ function KioskFlow() {
                 : <Utensils size={46}/>}</div>
             <h1 className="text-5xl font-bold sm:text-7xl md:text-8xl break-words">{brand?.kioskHeading || brand?.name || "Food Kiosk"}</h1>
             {brand?.kioskDescription && <p className="mt-5 text-2xl break-words">{brand.kioskDescription}</p>}
-            <button lang="en" className="mt-8 rounded-md bg-bun px-8 py-4 text-2xl sm:mt-12 sm:px-12 sm:py-5 sm:text-3xl font-bold text-ink shadow-kiosk" disabled={!!issue} onClick={() => setStep("language")}>Tap to Order</button>
+            <button lang="en" className="mt-8 rounded-md bg-bun px-8 py-4 text-2xl sm:mt-12 sm:px-12 sm:py-5 sm:text-3xl font-bold text-ink shadow-kiosk" disabled={recovering || (!!issue && !starting)} onClick={() => setStep("language")}>Tap to Order</button>
           </div>
           <footer className="welcome-footer">
             <div className="welcome-footer-brand">

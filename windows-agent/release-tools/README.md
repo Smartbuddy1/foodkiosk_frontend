@@ -156,3 +156,35 @@ welcome with the printer online. Check for Installed and version 1.2.3-rc.6.
 Check the physical screen before publishing to other kiosks. Test a slow swipe,
 one tap on a photo, quick repeats on quantity and search, and remove the test
 item. The operator shortcut, printer settings and existing pairing are preserved.
+
+## RC7 welcome screen and updating from a fresh RC1 install
+
+Extract the signed RC6, replace only its preload with `rc7/preload.cjs`,
+and sign with RC6 as the previous release. The new touch handler applies
+only to welcome and idle media. It accepts small finger movement and consumes
+the compatibility click before the language screen opens. Leave the installed
+RC1 baseline and previous signed releases unchanged.
+
+From the frontend checkout, package the original signed files using Node 24.
+The input folder contains Food-Kiosk-rc2.foodrelease through Food-Kiosk-rc7.foodrelease.
+
+```powershell
+node windows-agent/release-tools/Pack-FoodRC.cjs $folder 7 "$folder/Food-Kiosk-Update-to-RC7.foodrelease"
+$env:FOOD_SEQUENCE = "$folder/Food-Kiosk-Update-to-RC7.foodrelease"
+npm run build
+node client/tests/release-sequence.e2e.cjs
+node client/tests/kiosk-touch.e2e.cjs
+```
+
+Deploy the updated frontend and open Super Admin > Kiosk Updates. Choose the
+combined package, select one kiosk and confirm. Each step goes through the
+existing publish, idle, claim, restart and confirmation checks. The package
+is a container. Each release inside it has its own signature. The server and
+agent continue to accept only the next signed build. A standalone RC7 file
+is for RC6 only.
+
+Keep the admin tab visible throughout. Progress refreshes every 30 seconds.
+Pausing a pending step holds the sequence. Cancelling it or a reported failure
+stops the sequence. Closing the tab or navigating away stops future submissions.
+A release already offered can still install. Wait for its terminal status,
+then reselect the same package to continue from the verified version.

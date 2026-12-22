@@ -25,7 +25,7 @@ export function IdleMedia({
   return (
     <button
       type="button"
-      className="fixed inset-0 z-40 h-dvh w-full bg-ink"
+      className="kiosk-saver fixed inset-0 z-40 h-dvh w-full bg-ink"
       onClick={start}
       aria-label="Tap to Order"
     >

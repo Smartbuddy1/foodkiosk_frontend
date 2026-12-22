@@ -31,7 +31,7 @@ if (process.type === "browser") {
       show: false, width: 1080, height: 1920,
       webPreferences: {
         sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false,
-        preload: process.env.TOUCH_PRELOAD || path.resolve(__dirname, "../../windows-agent/release-tools/rc6/preload.cjs"),
+        preload: process.env.TOUCH_PRELOAD || path.resolve(__dirname, "../../windows-agent/release-tools/rc7/preload.cjs"),
       },
     });
     global.testWindow.loadURL("about:blank");
@@ -101,7 +101,9 @@ async function run() {
     await p.goto(site);
     await check(".kiosk-welcome button:enabled");
     assert(await p.evaluate(() => !!window.foodDevice));
-    await press({ x: 120, y: 200, id: 7 });
+    await send("touchStart", [{ x: 120, y: 200, id: 7 }]);
+    await send("touchMove", [{ x: 133, y: 209, id: 7 }]);
+    await send("touchEnd");
     await tap(".kiosk-choice > button");
     await tap(".kiosk-welcome button:enabled");
     await tap(".kiosk-choice button[lang=en]");

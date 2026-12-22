@@ -7,12 +7,13 @@ index="$web/index.html"
 [[ "$web" == */foodkiosk && -d "$web/assets" && -f "$web/food-config.js" && ! -L "$index" ]]
 grep -Fq 'name="food-kiosk-mode" content="production"' "$site/index.html"
 if cmp -s "$index" "$site/index.html"; then echo 'Kiosk touch controls and client dashboard already installed.'; exit 0; fi
-if ! grep -Eq '/foodkiosk/assets/index-(CsgavipI|BLGz3QNf|Af0G8gOq)\.js' "$index"; then
+if ! grep -Eq '/foodkiosk/assets/index-(CsgavipI|BLGz3QNf|Af0G8gOq|CXqyDgz7)\.js' "$index"; then
   echo "Unexpected site version. Refusing to replace another release."
   exit 1
 fi
 js=$(grep -oE 'index-[A-Za-z0-9_-]+\.js' "$site/index.html")
 css=$(grep -oE 'index-[A-Za-z0-9_-]+\.css' "$site/index.html")
+grep -Fq 'food-kiosk/sequence-v1' "$site/assets/$js"
 grep -Fq 'store-best-sellers' "$site/assets/$js"
 grep -Fq 'data-kiosk-status' "$site/assets/$js"
 grep -Fq 'checkout.razorpay.com' "$site/assets/$js"

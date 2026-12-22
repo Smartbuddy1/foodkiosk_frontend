@@ -81,6 +81,9 @@ button {
 /* One real button per card. The hit area also covers the photo and title. */
 .kiosk-products article { position: relative; }
 .kiosk-welcome > div { position: static; z-index: 1; }
+.kiosk .kiosk-welcome, .kiosk .kiosk-choice { animation: none; }
+.kiosk .kiosk-welcome button, .kiosk .kiosk-saver { touch-action: manipulation; }
+.kiosk-saver > :is(img, video) { pointer-events: none; }
 .kiosk-welcome button:enabled::after,
 .kiosk-products article button:enabled::after {
   content: "";
