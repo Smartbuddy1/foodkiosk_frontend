@@ -57,7 +57,7 @@ payment session from the Food API and waits for server-confirmed capture.
 In `checkout_qr` mode the installed kiosk opens Razorpay Standard Checkout
 with only UPI QR enabled. The customer scans in a UPI app. In `direct_qr`
 mode the kiosk displays the standalone QR image. Both use the same Windows
-1.2.0 pilot. Refresh the website on each idle kiosk after deployment.
+1.2.x pilot. Refresh the website on each idle kiosk after deployment.
 
 The same URL in an ordinary browser uses sample items and simulated payments.
 Keep both secrets on the backend EC2. Only the public Key ID reaches Checkout.
@@ -157,12 +157,28 @@ Deploy the Food API through migration `202612210001_kiosk_profiles` before this 
 Sign in at `/foodkiosk/admin`. The server determines the account role.
 
 1. Create the client login in Clients. Set the welcome heading and description for the paired kiosk.
-2. Assign a project to that client in Projects. In Kiosks choose Assign Kiosk, select the client and active project, then set the kiosk name and optional ID. Save the kiosk ID and one-time setup passcode privately.
+2. Assign a project to that client in Projects. In Kiosks choose Assign Kiosk, select the client and active project, then enter the name, a unique Kiosk ID and your own 10-digit Kiosk Passcode. The passcode is masked and cannot be displayed again.
 3. Open Clients, click the restaurant name and select Products to edit the shared catalog. Client admins can manage the same prices and photos under Products.
 4. Open Service to see the selected machine's status, request an update check or disable it.
 5. Use Report or Analytics to apply client, machine and date filters. The financial year starts in April. Use the browser's Save as PDF option for PDF export.
 
-## Kiosk 1.2.0
+## Kiosk 1.2.1
+
+Deploy the matching API first. Install Food Kiosk Pilot 1.2.1 under the
+operating Windows account. The only fields on a new installation are
+**Kiosk ID** and **Kiosk Passcode**. Choose **Connect kiosk** to pair.
+The agent checks the existing Food website and API proxy, encrypts the
+device profile and starts automatically at Windows sign-in.
+
+The Windows driver must be installed for printing. A unique receipt queue
+is selected automatically. Set the intended thermal printer as the Windows
+default for ambiguous or unrecognized queues. Verify a Windows test print.
+Pairing works while a printer is unavailable. Payments require a ready printer.
+
+To replace an exposed key or lost passcode, use **Kiosks > Service > Set ID
+and passcode**. Saving disconnects the previous device immediately and
+preserves order history. Open Configure kiosk from Windows Start to pair again.
+
 
 - Super Admin can edit the client logo, heading and description in Clients.
   A client admin can also use Kiosks > Shop branding & inactivity.
@@ -176,9 +192,9 @@ Sign in at `/foodkiosk/admin`. The server determines the account role.
   Products manages shared prices, photos and stock. Only the selected items
   show on that device. An empty selection hides all products. Use Preview saved
   kiosk for a simulated browser session. Super Admin controls the ID and project.
-- Install 1.2.0 before using restricted menus. Existing pilot profiles survive
-  an upgrade under the same Windows account. Use Service > New setup passcode
-  for lost credentials. Codes expire in 24 hours. Replacement requires a
+- Install 1.2.0 or later before using restricted menus. Existing pilot profiles survive
+  an upgrade under the same Windows account. Passcodes expire after one use
+  or 24 hours. Replacement requires a
   stopped kiosk for 30 seconds and no pending payments or unprinted tickets.
 - The Windows agent source is in windows-agent. On the Windows build machine,
   run npm ci --include=dev there, then node --test desktop/*.test.cjs.

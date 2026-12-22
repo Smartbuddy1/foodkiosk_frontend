@@ -17,7 +17,7 @@ module.exports = {
   productName: "Food Kiosk Agent",
   directories: { app: "desktop", output: "release/food-kiosk" },
   electronVersion: require("electron/package.json").version,
-  files: ["main.cjs", "preload.cjs", "updates.cjs", "setup.*", "setup-preload.cjs", "package.json"],
+  files: ["main.cjs", "preload.cjs", "updates.cjs", "printer.cjs", "setup.*", "setup-preload.cjs", "package.json"],
   asar: true,
   forceCodeSigning: true,
   win: {

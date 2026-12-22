@@ -41,32 +41,40 @@ async function checkServer(config, request = fetch) {
   return health.paymentsEnabled === true;
 }
 
+const deployedSite = "https://aaryainnovtech.com/foodkiosk/";
+
 async function connect(config, input, request = fetch) {
-  const passcode = input.passcode?.trim();
-  const kioskCode = input.kioskCode?.trim().toUpperCase();
-  let key = input.key?.trim();
-  const useCode = !!(passcode || kioskCode);
-  if (useCode && (!/^[A-Z0-9][A-Z0-9_-]{2,31}$/.test(kioskCode || "") || !/^\d{10}$/.test(passcode || "")))
-    throw new Error("Enter the kiosk ID and 10-digit passcode from Super Admin.");
-  if (!useCode && !/^[a-f0-9]{64}$/i.test(key || ""))
-    throw new Error("Enter the kiosk ID and passcode or an existing pairing key.");
-  const response = await request(config.api + (useCode ? "/devices/pair" : "/devices/heartbeat"), {
+  const passcode = input?.passcode?.trim();
+  const kioskCode = input?.kioskCode?.trim().toUpperCase();
+  if (!/^[A-Z0-9][A-Z0-9_-]{2,31}$/.test(kioskCode || "") || !/^\d{10}$/.test(passcode || ""))
+    throw new Error("Enter the kiosk ID and 10-digit one-time passcode from Super Admin.");
+  const response = await request(config.api + "/devices/pair", {
     method: "POST", redirect: "error", signal: AbortSignal.timeout(12000),
-    headers: { "Content-Type":"application/json", ...(useCode ? {} : { "x-kiosk-key":key }) },
-    body: JSON.stringify(useCode ? { kioskCode, passcode } : { issue:"Printer issue" }),
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ kioskCode, passcode }),
   });
   const result = await response.json().catch(() => ({}));
-  if (useCode) key = result.key;
-  if (!response.ok || !result.restaurantId || !/^[a-f0-9]{64}$/i.test(key || ""))
-    throw new Error(response.status === 409 ? "Finish pending orders and close the old kiosk for 30 seconds before retrying." :
-      "Pairing failed. Check the kiosk ID, passcode, project and server version.");
-  return key;
+  if (response.status === 409)
+    throw new Error("Finish pending orders and close the old kiosk for 30 seconds before retrying.");
+  if (response.status === 429)
+    throw new Error("Too many attempts. Please wait before connecting again.");
+  if (!response.ok || !result?.restaurantId || !/^[a-f0-9]{64}$/i.test(result.key || ""))
+    throw new Error("Pairing failed. Check the kiosk ID and passcode. Ask Super Admin for a fresh code if it expired.");
+  return result.key;
 }
 
-function openSetup(app, profile, previous = {}) {
+// Only the installed application decides where a one-time passcode can be sent.
+async function pairDevice(input, request = fetch) {
+  const config = endpoints(deployedSite, "");
+  await checkServer(config, request);
+  const key = await connect(config, input, request);
+  return { ...config, key, autoPrinter: true, startup: true };
+}
+
+function openSetup(app, profile) {
   const { BrowserWindow, ipcMain, safeStorage } = require("electron");
   const win = new BrowserWindow({
-    width: 740, height: 880, minWidth: 480, minHeight: 540, autoHideMenuBar: true,
+    width: 580, height: 710, minWidth: 380, minHeight: 490, autoHideMenuBar: true,
     backgroundColor: "#faf9f6", title: app.getName() + " setup",
     webPreferences: { preload: path.join(__dirname, "setup-preload.cjs"), sandbox: true,
       contextIsolation: true, nodeIntegration: false },
@@ -74,29 +82,30 @@ function openSetup(app, profile, previous = {}) {
   const page = path.join(__dirname, "setup.html");
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", event => event.preventDefault());
-  ipcMain.handle("setup:device", async (event, action, input) => {
+  let connecting = false;
+  ipcMain.handle("setup:device", async (event, input) => {
     if (event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame ||
         event.senderFrame.url !== pathToFileURL(page).href) throw new Error("Invalid setup window");
+    if (connecting) return { error: "Already connecting." };
+    connecting = true;
     try {
-      const printers = (await win.webContents.getPrintersAsync()).map(p => p.name);
-      if (action === "read") return {
-        printers, site: previous.site || "https://aaryainnovtech.com/foodkiosk/", api: previous.api || "", printer: previous.printer || "",
-        startup: previous.startup !== false, product: app.getName(), version: app.getVersion(),
-      };
-      const config = endpoints(input.site, input.api);
-      const enabled = await checkServer(config);
-      if (action === "check") return { enabled };
-      if (action !== "save" || !printers.includes(input.printer)) throw new Error("Select an installed Windows printer.");
-      if (!safeStorage.isEncryptionAvailable()) throw new Error("Windows credential protection is unavailable.");
-      const key = await connect(config, input);
-      const device = { ...config, key, printer: input.printer, startup: !!input.startup };
-      fs.writeFileSync(profile + ".new", safeStorage.encryptString(JSON.stringify(device)));
-      fs.renameSync(profile + ".new", profile);
+      if (!safeStorage.isEncryptionAvailable())
+        throw new Error("Windows credential protection is unavailable.");
+      const device = await pairDevice(input);
+      try {
+        fs.writeFileSync(profile + ".new", safeStorage.encryptString(JSON.stringify(device)));
+        fs.renameSync(profile + ".new", profile);
+      } catch {
+        throw new Error("Could not save the kiosk profile. Check disk access and request a new passcode from Super Admin.");
+      }
       app.relaunch({ args: [] });
       app.quit();
       return { saved: true };
     } catch (err) {
-      return { error: err.message || "Could not contact the Food server." };
+      connecting = false;
+      return { error: err.message === "fetch failed" || err.name === "TimeoutError"
+        ? "Could not reach Food Kiosk. Check your internet connection and try again."
+        : err.message || "Could not contact the Food server." };
     }
   });
   win.loadFile(page);
@@ -113,11 +122,11 @@ function loadProfile(app) {
     device = { site: process.env.KIOSK_UI_URL, api: process.env.KIOSK_API_URL,
       key: process.env.KIOSK_KEY, printer: process.env.KIOSK_PRINTER_NAME, startup: true };
   }
-  if (!device?.key || !device.site || !device.api || !device.printer || process.argv.includes("--configure")) {
-    openSetup(app, profile, device);
+  if (!device?.key || !device.site || !device.api || (!device.printer && !device.autoPrinter) || process.argv.includes("--configure")) {
+    openSetup(app, profile);
     return null;
   }
   return device;
 }
 
-module.exports = { endpoints, checkServer, loadProfile, connect };
+module.exports = { endpoints, checkServer, loadProfile, connect, pairDevice };

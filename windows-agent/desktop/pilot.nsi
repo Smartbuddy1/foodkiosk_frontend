@@ -13,12 +13,8 @@ VIAddVersionKey "LegalCopyright" "Aarya Innovtech"
 !include MUI2.nsh
 !include x64.nsh
 !define PRODUCTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\FoodKioskPilot"
-!define MUI_WELCOMEPAGE_TITLE "Install Food Kiosk Pilot"
-!define MUI_WELCOMEPAGE_TEXT "Install this internal pilot for the current Windows user. Close any running Food Kiosk Pilot before continuing.$\r$\n$\r$\nHave your kiosk website, Food API address, printer, kiosk ID and passcode ready. These can also be configured later from the Start menu.$\r$\n$\r$\nThe pilot supports remote menu and web updates. Automatic Windows updates require the signed agent."
-!insertmacro MUI_PAGE_WELCOME
+AutoCloseWindow True
 !insertmacro MUI_PAGE_INSTFILES
-!define MUI_FINISHPAGE_RUN "$INSTDIR\Food Kiosk Pilot.exe"
-!insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
@@ -44,6 +40,12 @@ Section
   WriteRegStr HKCU "${PRODUCTKEY}" "DisplayIcon" "$INSTDIR\Food Kiosk Pilot.exe"
   WriteRegStr HKCU "${PRODUCTKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
+
+Function .onInstSuccess
+  IfSilent done
+  Exec '"$INSTDIR\Food Kiosk Pilot.exe"'
+  done:
+FunctionEnd
 
 Section "Uninstall"
   SetShellVarContext current

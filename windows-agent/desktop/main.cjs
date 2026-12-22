@@ -6,7 +6,8 @@ const path = require("node:path");
 const {startUpdates}=require("./updates.cjs");
 require("dotenv").config({path:app.isPackaged?path.join(app.getPath("userData"),"kiosk.env"):path.join(__dirname,"../.env")});
 const run = promisify(execFile);
-let ui, api, printer, key;
+const { receiptPrinter, isReady } = require("./printer.cjs");
+let ui, api, printer, key, autoPrinter;
 let state = { issue: "Checking kiosk", restaurantId: "" };
 let kiosk;
 let updater;
@@ -27,19 +28,22 @@ async function post(route, data) {
   return response.status === 204 ? null : response.json();
 }
 async function printerReady() {
-  if (!printer) return false;
-  // Windows spooler reports USB and network printer status through Win32_Printer.
+  if (!printer && !autoPrinter) return false;
   const { stdout } = await run(
     "powershell.exe",
     [
-      "-NoProfile",
-      "-NonInteractive",
-      "-Command",
-      "$p=Get-CimInstance Win32_Printer | Where-Object Name -eq $env:KIOSK_PRINTER_NAME; if($p -and !$p.WorkOffline -and $p.PrinterStatus -in 3,4,5 -and $p.DetectedErrorState -notin 4,6,7,8,9,10,11){'ready'}",
+      "-NoProfile", "-NonInteractive", "-Command",
+      "[Console]::OutputEncoding=[Text.Encoding]::UTF8; " +
+      "$queues=@(Get-CimInstance Win32_Printer -ErrorAction Stop | Select-Object Name,DriverName,PortName,Default,WorkOffline,PrinterStatus,DetectedErrorState); " +
+      "ConvertTo-Json -InputObject $queues -Compress",
     ],
-    { windowsHide: true, timeout: 5000, env: { ...process.env, KIOSK_PRINTER_NAME: printer } },
+    { windowsHide: true, timeout: 5000 },
   );
-  return stdout.trim() === "ready";
+  const selected = receiptPrinter(JSON.parse(stdout.replace(/^\uFEFF/, "")), printer);
+  if (!isReady(selected)) return false;
+  // Keep the same destination across payment, print and retries in this session.
+  printer = selected.Name;
+  return true;
 }
 function receiptText(value) {
   return String(value || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
@@ -142,6 +146,7 @@ else
     ui = new URL(device.site);
     api = device.api.replace(/\/+$/, "");
     printer = device.printer;
+    autoPrinter = device.autoPrinter === true;
     key = device.key;
     if (app.isPackaged) {
       if (ui.protocol !== "https:" || new URL(api).protocol !== "https:") {

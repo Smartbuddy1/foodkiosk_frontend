@@ -1,7 +1,7 @@
 {
   "name": "food-kiosk-agent",
   "private": true,
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Food kiosk Windows checkout and thermal printing agent",
   "author": "Aarya Innovtech",
   "main": "main.cjs",

@@ -2,7 +2,7 @@ import { DisplayFields, ProductPicker, readDisplay, selection, type Display } fr
 import { statusColors } from "./chartData";
 import { appPath } from "../lib/appPath";
 import { useState, type ReactNode } from "react";
-import { SquarePen, Trash2, Check, Copy, Activity, Search } from "lucide-react";
+import { SquarePen, Trash2, Activity, Search } from "lucide-react";
 import { getStoredToken, request } from "../lib/api";
 
 export type Project = {
@@ -180,7 +180,30 @@ export function Actions({
     </div>
   );
 }
-type Pairing={kioskCode:string;passcode:string;expiresAt:string};
+function PairingFields({ device, editOnly = false }: { device?: Device; editOnly?: boolean }) {
+  return (
+    <>
+      <label>
+        Kiosk ID
+        <input name="kioskCode" minLength={3} maxLength={32}
+          pattern="[A-Za-z0-9][A-Za-z0-9_\-]{2,31}" placeholder="KIOSK-01"
+          autoComplete="off" spellCheck={false} defaultValue={device ? code(device) : ""} required />
+      </label>
+      {!editOnly && (
+        <>
+          <label>
+            Kiosk Passcode
+            <input name="passcode" type="password" autoComplete="new-password"
+              inputMode="numeric" pattern="[0-9]{10}" minLength={10} maxLength={10}
+              placeholder="Choose 10 digits" title="Choose a 10-digit passcode" required />
+          </label>
+          <small className="wide">Enter this ID and passcode on the Windows kiosk within 24 hours.
+            The passcode works once and cannot be viewed after saving.</small>
+        </>
+      )}
+    </>
+  );
+}
 export type Editor =
   | { kind: "Client"; record?: Client }
   | { kind: "Project"; record?: Project }
@@ -209,13 +232,12 @@ export function FleetEditor({
   );
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [key, setKey] = useState<Pairing>();
-  const [copied, setCopied] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const projects =
     clients.find((r) => r.id === owner)?.projects.filter((p) => p.isActive) ||
     [];
-  const title = key
-    ? "Pair your kiosk"
+  const title = resetting
+    ? "Set ID and passcode"
     : kind === "Service"
       ? "Service · " + code(kiosk!)
       : record
@@ -267,6 +289,11 @@ export function FleetEditor({
             ...data,
             restaurantId: owner,
           });
+      } else if (kind === "Service" && resetting) {
+        await api("/devices/" + kiosk!.id + "/setup", "POST", {
+          kioskCode: f.get("kioskCode"),
+          passcode: f.get("passcode"),
+        });
       } else if (kind === "Service") {
         await api("/devices/" + kiosk!.id, "PATCH", {
           enabled: !kiosk!.enabled,
@@ -281,15 +308,11 @@ export function FleetEditor({
         };
         if (kiosk) await api("/devices/" + kiosk.id, "PATCH", data);
         else {
-          const result = await api<Pairing>("/devices", "POST", {
-            pairByCode:true,
+          await api("/devices/register", "POST", {
             ...data,
+            passcode: f.get("passcode"),
             restaurantId: owner,
           });
-          if(!result.passcode) {reload();throw new Error("The kiosk was created on an older server. Update the API, then issue a passcode under Service.")}
-          setKey(result);
-          reload();
-          return;
         }
       }
       reload();
@@ -308,7 +331,7 @@ export function FleetEditor({
         if (el && !el.open) el.showModal();
       }}
       onCancel={(e) => {
-        if (busy || key) e.preventDefault();
+        if (busy) e.preventDefault();
         else close();
       }}
     >
@@ -317,29 +340,12 @@ export function FleetEditor({
           <h2>{title}</h2>
         </header>
         <div className="editor-fields">
-          {key ? (
+          {resetting && kiosk ? (
             <>
-              <div className="wide pairing-card">
-                <small>Kiosk ID</small><strong>{key.kioskCode}</strong>
-                <small>One-time passcode</small><strong>{key.passcode}</strong>
-                <p>Enter both in Food Kiosk Pilot 1.2.0. Expires {date(key.expiresAt)} IST.</p>
-                <p>Keep this code private. Issue a replacement in Service if needed.</p>
-              </div>
-              <button
-                className="secondary-button"
-                type="button"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(key.kioskCode+"\n"+key.passcode);
-                    setCopied(true);
-                  } catch {
-                    setError("Select and copy both values manually.");
-                  }
-                }}
-              >
-                {copied ? <Check /> : <Copy />}
-                {copied ? "Copied" : "Copy details"}
-              </button>
+              <p className="wide">{kiosk.restaurant.name} · {kiosk.name}</p>
+              <PairingFields device={kiosk} />
+              <small className="wide">Saving disconnects the previous device and replaces its credentials.
+                Finish payments and printing, then close the previous kiosk for 30 seconds before saving.</small>
             </>
           ) : kind === "Service" && kiosk ? (
             <>
@@ -393,13 +399,10 @@ export function FleetEditor({
                   Manage products
                 </a>
               )}
-              <button className="secondary-button" type="button" disabled={busy} onClick={async()=>{
-                setBusy(true); setError("");
-                try{setKey(await api<Pairing>("/devices/"+kiosk.id+"/passcode","POST",{}))}
-                catch(e){setError((e as Error).message)}
-                finally{setBusy(false)}
-              }}>New setup passcode</button>
-              <small className="wide">This replaces any unused code. Finish all payments and close the previous kiosk for 30 seconds before pairing a replacement.</small>
+              <button className="secondary-button wide" type="button" disabled={busy}
+                onClick={() => { setError(""); setResetting(true); }}>
+                Set ID and passcode
+              </button>
             </>
           ) : (
             <>
@@ -507,9 +510,7 @@ export function FleetEditor({
               {kind==="Client" && <DisplayFields value={c}/>}
               {kind === "Kiosk" ? (
                 <>
-                <label>Kiosk ID
-                  <input name="kioskCode" minLength={3} maxLength={32} pattern="[A-Za-z0-9][A-Za-z0-9_\-]{2,31}" placeholder="Automatic ID" defaultValue={kiosk?code(kiosk):""} required={!!kiosk}/>
-                </label>
+                <PairingFields device={kiosk} editOnly={!!kiosk} />
                 <label>
                   Branch
                   <input
@@ -518,7 +519,6 @@ export function FleetEditor({
                     defaultValue={kiosk?.branch || ""}
                   />
                 </label>
-                {!kiosk&&<small className="wide">A one-time passcode will appear after registration. Leave the ID blank to generate one.</small>}
                 <ProductPicker key={owner} owner={owner} device={kiosk}/>
                 {kiosk && <a className="wide back-link" target="_blank" rel="noopener" href={appPath("preview?previewMenu="+owner+"&kiosk="+kiosk.id)}>Preview saved kiosk</a>}
                 </>
@@ -560,12 +560,12 @@ export function FleetEditor({
             disabled={busy}
             onClick={close}
           >
-            {key ? "Done" : "Cancel"}
+            Cancel
           </button>
-          {!key && (
-            <button className="primary-button" disabled={busy}>
+          <button className="primary-button" disabled={busy}>
               {busy
                 ? "Saving…"
+                : resetting ? "Save ID and passcode"
                 : kind === "Service"
                   ? kiosk?.enabled
                     ? "Disable kiosk"
@@ -575,8 +575,7 @@ export function FleetEditor({
                     : kind === "Kiosk"
                       ? "Register kiosk"
                       : "Create " + kind.toLowerCase()}
-            </button>
-          )}
+          </button>
         </footer>
       </form>
     </dialog>

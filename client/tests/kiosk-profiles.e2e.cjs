@@ -139,12 +139,11 @@ let p,
           reg = r.request().postDataJSON();
           return r.fulfill({ status: 204 });
         }
-        if (m === "POST" && api === "devices") {
+        if (m === "POST" && (api === "devices/register" || api === "devices/kiosk1/setup")) {
           reg = r.request().postDataJSON();
           return r.fulfill({
             json: {
               kioskCode: reg.kioskCode,
-              passcode: "1234567890",
               expiresAt: new Date(Date.now() + 86400000).toISOString(),
             },
           });
@@ -174,12 +173,26 @@ let p,
     await p.locator("select[name=productScope]").selectOption("selected");
     await p.locator(".profile-products input").first().check();
 
+    const adminCode = p.getByLabel("Kiosk Passcode");
+    await adminCode.fill("123");
     await button("Register kiosk").click();
-    await p.locator(".pairing-card").waitFor();
+    assert.equal(await adminCode.evaluate(field => field.validity.valid), false);
+    await adminCode.fill("0123456789");
+    await button("Register kiosk").click();
+    await p.locator("dialog").waitFor({state:"hidden"});
     assert.deepEqual(reg.productIds, [items[0].id]);
     assert.equal(reg.allProducts, false);
-    assert.equal(reg.pairByCode, true);
-    await button("Done").click();
+    assert.equal(reg.kioskCode, "CAFE-12");
+    assert.equal(reg.passcode, "0123456789");
+    assert.equal(await p.getByText("Copy key").count(), 0);
+    await button("Service").first().click();
+    await button("Set ID and passcode").click();
+    assert.equal(await p.getByLabel("Kiosk ID").inputValue(), "SHOP-1");
+    await p.getByLabel("Kiosk ID").fill("COUNTER-02");
+    await adminCode.fill("0234567888");
+    await button("Save ID and passcode").click();
+    await p.locator("dialog").waitFor({state:"hidden"});
+    assert.deepEqual(reg, { kioskCode: "COUNTER-02", passcode: "0234567888" });
     await p.goto(url + "admin#clients");
     await p.reload();
     await button("Edit Garden Café").click();
@@ -259,20 +272,10 @@ let p,
     p.setDefaultTimeout(4000);
     await p.addInitScript(() => {
       window.pairing = {
-        read: async () => ({
-          printers: ["Test printer"],
-          site: "https://example.org/foodkiosk/",
-          api: "",
-          printer: "Test printer",
-          product: "Food Kiosk Pilot",
-          version: "1.2.0",
-        }),
-        check: async (data) => {
-          window.checked = data;
-          return { enabled: false };
-        },
         save: async (data) => {
           window.saved = data;
+          window.submissions = (window.submissions || 0) + 1;
+          if (window.submissions === 1) return { error: "Expired password" };
           return { saved: true };
         },
       };
@@ -282,15 +285,30 @@ let p,
         path.resolve("windows-agent/desktop/setup.html"),
       ).href,
     );
-    await p.locator("input[name=kioskCode]").fill("COUNTER-01");
-    await p.locator("input[name=passcode]").fill("1234567890");
-    await p.locator("#check").click();
-    assert.equal(await p.evaluate(() => window.checked.passcode), undefined);
-    await p.locator("button[type=submit]").click();
-    assert.equal(await p.evaluate(() => window.saved.kioskCode), "COUNTER-01");
-    console.log(
-      "PASS Windows setup form with mock local printer and pairing bridge",
-    );
+    assert.deepEqual(await p.locator("form input, form select, form textarea").evaluateAll(
+      fields => fields.map(field => field.name)), ["kioskCode", "passcode"]);
+    assert.equal(await p.locator("button").count(), 1);
+    const id = p.getByLabel("Kiosk ID");
+    const password = p.getByLabel("Kiosk Passcode");
+    const submit = p.getByRole("button", {name:"Connect kiosk"});
+    assert.equal(await password.getAttribute("type"), "password");
+    await id.fill("counter-01");
+    await password.fill("123");
+    await submit.click();
+    assert.equal(await p.evaluate(() => window.saved), undefined);
+    await password.fill("1234567890");
+    await submit.click();
+    await p.getByText("Expired password").waitFor();
+    assert.equal(await id.inputValue(), "counter-01");
+    await password.fill("0123456789");
+    await password.press("Enter");
+    await p.getByText("Starting kiosk…").waitFor();
+    assert.deepEqual(await p.evaluate(() => window.saved), {
+      kioskCode: "COUNTER-01", passcode: "0123456789",
+    });
+    assert.equal(await password.inputValue(), "");
+    assert.equal(await p.evaluate(() => window.submissions), 2);
+    console.log("PASS ID and password only, validation, retry and pairing");
   } catch (e) {
     console.error(e, errors);
     process.exitCode = 1;
