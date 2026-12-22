@@ -865,7 +865,7 @@ function KioskFlow() {
           </header>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-label={t("Menu items")}>
             {menuReady && !filteredItems.length && <p className="text-center text-xl p-8">{t(items.length?"No matching products":"No products on this menu yet")}</p>}
-            <div className="kiosk-products mx-auto grid items-start gap-4 p-4">{filteredItems.map(item=>
+            <div className="kiosk-products mx-auto grid gap-4 p-4">{filteredItems.map(item=>
               <article key={item.id} className={`flex flex-col overflow-hidden rounded-lg border bg-white shadow-sm ${item.isAvailable?"border-amber-200":"border-slate-200 opacity-55 grayscale"}`}>
                 <ProductPhoto className="kiosk-product-photo w-full" src={item.imageUrl} />
                 <div className="product-info p-3">

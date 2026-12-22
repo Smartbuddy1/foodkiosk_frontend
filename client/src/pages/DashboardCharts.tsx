@@ -134,7 +134,13 @@ function DailyRevenue({ days }: { days: ReturnType<typeof week> }) {
   );
 }
 
-function MachineStatus({ statuses }: { statuses: string[] }) {
+function MachineStatus({ statuses, kioskId }: { statuses: string[]; kioskId?: string }) {
+  function machines(status?: string) {
+    const params = new URLSearchParams();
+    if (status) params.set("status", status);
+    if (kioskId) params.set("device", kioskId);
+    return params.size ? "#kiosks?" + params.toString().replace(/\+/g, "%20") : "#kiosks";
+  }
   const [highlight, setHighlight] = useState("");
   const segments = statusSegments(statuses);
   const groups = palette.flatMap(([label, color]) => {
@@ -147,11 +153,11 @@ function MachineStatus({ statuses }: { statuses: string[] }) {
   return (
     <section className="overview-panel" aria-labelledby="machine-status">
       <h2 id="machine-status">Machine Status Distribution</h2>
-      <p>Live operational status of all registered machines</p>
+      <p>{kioskId ? "Live status of the selected kiosk" : "Live operational status of all registered machines"}</p>
       <div className="machine-plot">
         <a
           className="machine-donut"
-          href="#kiosks"
+          href={machines()}
           aria-label={"View all " + statuses.length + " machines"}
         >
           <svg viewBox="0 0 200 200" aria-hidden="true">
@@ -193,7 +199,7 @@ function MachineStatus({ statuses }: { statuses: string[] }) {
         {groups.map(({ label, color, count }) => (
           <a
             key={label}
-            href={"#kiosks?status=" + encodeURIComponent(label)}
+            href={machines(label)}
             style={{ "--tone": color } as CSSProperties}
             onMouseEnter={() => setHighlight(label)}
             onMouseLeave={() => setHighlight("")}
@@ -212,16 +218,18 @@ function MachineStatus({ statuses }: { statuses: string[] }) {
 export function DashboardCharts({
   trend,
   statuses,
+  kioskId,
   asOf,
 }: {
   trend: { date: string; revenue: number }[];
   statuses: string[];
+  kioskId?: string;
   asOf?: string;
 }) {
   return (
     <div className="overview-charts">
       <DailyRevenue days={week(trend, asOf)} />
-      <MachineStatus statuses={statuses} />
+      <MachineStatus statuses={statuses} kioskId={kioskId} />
     </div>
   );
 }

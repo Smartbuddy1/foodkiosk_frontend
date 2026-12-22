@@ -60,18 +60,6 @@ button {
   overflow: clip;
 }
 
-.kiosk-products {
-  max-width: 104rem;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
-}
-
-/* Keep each upload at its own aspect ratio. Cap tall posters on short screens. */
-img.kiosk-product-photo {
-  display: block;
-  height: auto;
-  max-height: min(29rem, max(12rem, 39dvh));
-}
-span.kiosk-product-photo { aspect-ratio: 16 / 9; }
 .detail-content { grid-template-columns: minmax(0, 1fr); }
 .detail-photo {
   place-self: start center;

@@ -6,13 +6,14 @@ site=$(realpath -e -- "${2:-site}")
 index="$web/index.html"
 [[ "$web" == */foodkiosk && -d "$web/assets" && -f "$web/food-config.js" && ! -L "$index" ]]
 grep -Fq 'name="food-kiosk-mode" content="production"' "$site/index.html"
-if cmp -s "$index" "$site/index.html"; then echo 'Kiosk status update already installed.'; exit 0; fi
-if ! grep -Fq '/foodkiosk/assets/index-CsgavipI.js' "$index"; then
+if cmp -s "$index" "$site/index.html"; then echo 'Client dashboard and kiosk menu already installed.'; exit 0; fi
+if ! grep -Eq '/foodkiosk/assets/index-(CsgavipI|BLGz3QNf)\.js' "$index"; then
   echo "Unexpected site version. Refusing to replace another release."
   exit 1
 fi
 js=$(grep -oE 'index-[A-Za-z0-9_-]+\.js' "$site/index.html")
 css=$(grep -oE 'index-[A-Za-z0-9_-]+\.css' "$site/index.html")
+grep -Fq 'store-best-sellers' "$site/assets/$js"
 grep -Fq 'data-kiosk-status' "$site/assets/$js"
 grep -Fq 'checkout.razorpay.com' "$site/assets/$js"
 grep -Fq 'kiosk-product-photo' "$site/assets/$css"
@@ -28,4 +29,4 @@ trap 'rm -f -- "$temp"' EXIT
 install -m 0644 "$site/index.html" "$temp"
 cmp -s "$index" "$backup/index.html" || { echo 'Deployment changed. Check the site before retrying.'; exit 1; }
 mv -f -- "$temp" "$index"
-echo 'Kiosk status updated. Restart the kiosk app when idle.'
+echo 'Client dashboard and kiosk menu updated. Restart the kiosk app when idle.'

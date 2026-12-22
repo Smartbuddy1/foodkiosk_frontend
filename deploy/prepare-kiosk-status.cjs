@@ -26,11 +26,17 @@ function replaceBlock(begin, end) {
 replaceBlock('  useEffect(()=>{\n    let live=true;\n    if (preview) return;\n', '  // An edit takes effect');
 replaceBlock("  const issue=device.issue", "\n  useEffect(");
 replaceBlock('      {issue && ', '\n      {(step==="welcome" || step==="menu") && toast');
+replaceBlock('            <div className="kiosk-products', '\n          </div>\n          {cart.length > 0 && (');
 old = old.replace('{(paymentError || qrError) && <p','{!issue && (paymentError || qrError) && <p');
 if (!old.includes("data-kiosk-status") || !old.includes("!issue && (paymentError || qrError)"))
   throw Error("Missing kiosk status guard.");
 fs.writeFileSync(path.join(stage,file),old);
-for (const name of ["lib/api.ts", "utils/translations.ts"]) {
+for (const name of [
+  "lib/api.ts", "utils/translations.ts", "index.css", "kiosk-portrait.css",
+  "pages/Admin.tsx", "pages/AdminShell.tsx", "pages/ClientDashboard.tsx",
+  "pages/DashboardActions.tsx", "pages/DashboardCharts.tsx", "pages/Devices.tsx",
+  "pages/Products.tsx", "pages/SuperAdmin.tsx", "pages/dashboard.css", "pages/management.css",
+]) {
   const src = path.join("client/src",name);
   fs.copyFileSync(path.join(root,src), path.join(stage,src));
 }

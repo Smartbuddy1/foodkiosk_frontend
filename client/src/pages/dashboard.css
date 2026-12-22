@@ -356,3 +356,76 @@
     transition: none;
   }
 }
+
+/* The client dashboard uses the same panels as the fleet overview. */
+.food-admin.overview .topbar-page-title p { color: var(--dash-muted); }
+.food-admin.overview .topbar .dashboard-kiosk {
+  width: clamp(150px, 17vw, 290px);
+  min-width: 0;
+  margin-right: .4rem;
+}
+.food-admin.overview .dashboard-kiosk > span { display: none; }
+.food-admin.overview .dashboard-kiosk select {
+  height: 44px;
+  padding: 0 12px;
+  color: var(--dash-text);
+  background-color: var(--panel-surface);
+  border: 1px solid var(--grid-rule);
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.food-admin.overview:not(.fleet) .metric-value {
+  font-size: clamp(17px, 11.8cqw, 32px);
+  font-variant-numeric: tabular-nums;
+}
+.food-admin.overview .store-breakdown .overview-panel { min-height: 390px; }
+.food-admin.overview .store-breakdown .chart-empty {
+  flex: 1;
+  color: var(--dash-muted);
+}
+.food-admin.overview .store-best-sellers {
+  display: grid;
+  gap: 18px;
+  margin: 24px 0 0;
+  padding: 0;
+  color: var(--dash-text);
+}
+.food-admin.overview .store-best-sellers li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px 16px;
+  font-size: 16px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.food-admin.overview .store-best-sellers li > div {
+  grid-column: 1/-1;
+  height: 8px;
+  background: var(--bar-hover);
+  border-radius: 20px;
+}
+.food-admin.overview .store-best-sellers i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #3b82f6, #9273f9);
+}
+@media (max-width: 750px) {
+  .food-admin.overview .topbar .dashboard-kiosk {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    width: auto;
+    margin: 0;
+    padding: 6px 13px 10px;
+    background: var(--action-surface);
+    border-bottom: 1px solid var(--grid-rule);
+  }
+  .food-admin.overview:not(.fleet) .admin-main {
+    padding-top: calc(var(--bar) + 76px);
+  }
+}

@@ -8,10 +8,10 @@ import {
   Network,
   PcCase,
   CreditCard,
-  ArrowRight,
 } from "lucide-react";
 import { appPath } from "../lib/appPath";
 import AdminShell from "./AdminShell";
+import { DashboardActions } from "./DashboardActions";
 import { DashboardCharts } from "./DashboardCharts";
 import { machineStatus, statusColors } from "./chartData";
 import { PortalMetric } from "./PortalMetric";
@@ -196,30 +196,11 @@ export default function SuperAdmin() {
                   color="#047857"
                 />
               </section>
-              <section className="quick-actions-grid" aria-label="Quick actions">
-                {([
-                  ["Client", "Add Client", "Register a new client profile", UserPlus],
-                  ["Project", "New Project", "Create a project and assign sites", CirclePlus],
-                  ["Kiosk", "Assign Machine", "Link machines to active clients", Monitor],
-                ] as const).map(([kind, title, hint, Icon]) => (
-                  <button
-                    type="button"
-                    key={kind}
-                    className="quick-action-card"
-                    aria-label={title}
-                    onClick={() => setEditor({ kind })}
-                  >
-                    <span className="quick-action-icon-box">
-                      <Icon size={30} aria-hidden />
-                    </span>
-                    <div>
-                      <h3>{title}</h3>
-                      <p>{hint}</p>
-                    </div>
-                    <ArrowRight size={24} aria-hidden />
-                  </button>
-                ))}
-              </section>
+              <DashboardActions actions={[
+                { title: "Add Client", hint: "Register a new client profile", icon: UserPlus, onClick: () => setEditor({ kind: "Client" }) },
+                { title: "New Project", hint: "Create a project and assign sites", icon: CirclePlus, onClick: () => setEditor({ kind: "Project" }) },
+                { title: "Assign Machine", hint: "Link machines to active clients", icon: Monitor, onClick: () => setEditor({ kind: "Kiosk" }) },
+              ]} />
               <DashboardCharts
                 asOf={data.asOf}
                 trend={data.trend}

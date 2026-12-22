@@ -162,7 +162,10 @@ async function test() {
             );
             return {
               fit: getComputedStyle(image).objectFit,
-              gap: (actions.top - title.bottom) / size,
+              height: card.getBoundingClientRect().height,
+              photoHeight: image.getBoundingClientRect().height,
+              actionsBottom:
+                card.getBoundingClientRect().bottom - actions.bottom,
               afterImage:
                 (title.top - image.getBoundingClientRect().bottom) / size,
               desc: !!desc,
@@ -175,25 +178,27 @@ async function test() {
       for (const [i, item] of result.entries()) {
         if (i < 5) assert.equal(item.fit, "contain");
         if (i !== 3)
-          assert(
-            !item.desc && item.gap < 0.6,
-            "empty description still reserves space",
-          );
+          assert(!item.desc, "empty description still reserves space");
         assert(
           item.afterImage < 1 && item.overflow <= 1 && item.button < 0,
           JSON.stringify({ width, i, item }),
         );
       }
-      if (width === 1080)
-        assert.equal(
-          await page
-            .locator(".kiosk-products")
-            .evaluate(
-              (el) =>
-                getComputedStyle(el).gridTemplateColumns.split(" ").length,
-            ),
-          3,
+      for (const field of ["height", "photoHeight", "actionsBottom"]) {
+        const values = result.map((card) => card[field]);
+        assert(
+          Math.max(...values) - Math.min(...values) <= 1,
+          JSON.stringify({ width, field, values }),
         );
+      }
+      assert.equal(
+        await page
+          .locator(".kiosk-products")
+          .evaluate(
+            (el) => getComputedStyle(el).gridTemplateColumns.split(" ").length,
+          ),
+        width >= 540 ? 3 : 2,
+      );
     }
     await page.setViewportSize({ width: 1080, height: 1920 });
     await page.locator(".kiosk-products article button").first().click();

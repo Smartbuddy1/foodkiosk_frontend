@@ -187,9 +187,9 @@ function CategoryEditor({categories,close,save,busy,error}:{
   </Modal>;
 }
 
-export default function Products({token}:{token:string}) {
+export default function Products({token, startAdding = false}:{token:string; startAdding?:boolean}) {
   const [catalog,setCatalog]=useState<Catalog>();
-  const [panel,setPanel]=useState<"categories"|"product"|null>(null);
+  const [panel,setPanel]=useState<"categories"|"product"|null>(startAdding ? "product" : null);
   const [editing,setEditing]=useState<MenuItemDto>();
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
@@ -274,7 +274,7 @@ export default function Products({token}:{token:string}) {
          : !categories.length && <button className="secondary-button" onClick={()=>open("categories")}>Create category</button>}
       </div>}
     </div>
-    {panel==="product" && <ProductEditor {...props} item={editing}/>}
-    {panel==="categories" && <CategoryEditor {...props}/>}
+    {panel==="product" && categories.length > 0 && <ProductEditor {...props} item={editing}/>}
+    {(panel==="categories" || (panel==="product" && !categories.length)) && <CategoryEditor {...props}/>}
   </section>;
 }

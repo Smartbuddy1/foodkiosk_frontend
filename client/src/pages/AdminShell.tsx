@@ -38,6 +38,7 @@ export default function AdminShell({
   pages,
   current,
   fleet = false,
+  dashboardFilter,
   onPage,
   children,
 }: {
@@ -45,10 +46,11 @@ export default function AdminShell({
   pages: string[];
   current: string;
   fleet?: boolean;
+  dashboardFilter?: ReactNode;
   onPage: (page: string) => void;
   children: ReactNode;
 }) {
-  const overview = fleet && current === "Dashboard";
+  const overview = current === "Dashboard";
   const [dark, setDark] = useState(() => {
     try { return localStorage.getItem("food-dashboard-theme") === "dark"; }
     catch { return false; }
@@ -108,6 +110,7 @@ export default function AdminShell({
           >
             <Menu />
           </button>
+          {overview && dashboardFilter}
           {overview && (
             <button
               type="button"

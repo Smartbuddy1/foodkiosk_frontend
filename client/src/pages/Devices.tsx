@@ -8,13 +8,18 @@ import {
   selection,
   type Display,
 } from "./ProfileFields";
+import { machineStatus } from "./chartData";
 import { appPath } from "../lib/appPath";
 
 export default function Devices({
   canEdit = false,
+  statusFilter,
+  deviceFilter,
   onRename,
 }: {
   canEdit?: boolean;
+  statusFilter?: string;
+  deviceFilter?: string;
   onRename?: (name: string) => void;
 }) {
   const [editing, setEditing] = useState<Device>();
@@ -195,6 +200,11 @@ export default function Devices({
           </form>
         </dialog>
       )}
+      {(statusFilter || deviceFilter) && (
+        <a className="machine-filter" href="#kiosks" aria-label="Clear kiosk filters">
+          {[statusFilter, devices.find(d => d.id === deviceFilter)?.name].filter(Boolean).join(" / ") || "Selected kiosk"} · Clear filter
+        </a>
+      )}
       <List
         columns={[
           "Kiosk ID",
@@ -206,8 +216,9 @@ export default function Devices({
           "Agent / Update",
           ...(canEdit ? ["Menu"] : []),
         ]}
-        empty="No kiosks registered."
-        rows={devices.map((d) => ({
+        empty={statusFilter || deviceFilter ? "No matching kiosks." : "No kiosks registered."}
+        rows={devices.filter(d => (!deviceFilter || d.id === deviceFilter) &&
+          (!statusFilter || machineStatus(d.status) === statusFilter)).map((d) => ({
           id: d.id,
           cells: [
             code(d),

@@ -1,22 +1,12 @@
 import { appPath } from "../lib/appPath";
 import SalesReports from "./SalesReports";
 import {code, type Device} from "./FleetManagement";
-import {FleetCharts} from "./FleetCharts";
-import {PortalMetric} from "./PortalMetric";
-import {Receipt,IndianRupee,ShoppingBag,Clock} from "lucide-react";
+import { ClientDashboard } from "./ClientDashboard";
+import { statusColors } from "./chartData";
 import AdminShell from "./AdminShell";
 import Products from "./Products";
 import Devices from "./Devices";
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis
-} from "recharts";
 import { Download, UserPlus } from "lucide-react";
 import type { AnalyticsSummaryDto, OrderDto, OrderStatus } from "@food/shared";
 import { API_URL, request, api, clearAuth, getStoredToken, getStoredUser } from "../lib/api";
@@ -28,7 +18,6 @@ const statusOptions: OrderStatus[] = ["new", "preparing", "ready", "collected", 
 
 export default function Admin() {
   const token = getStoredToken();
-  const [activeTab, setActiveTab] = useState<Tab>(() => location.hash === "#products" ? "menu" : "dashboard");
   const [retry, refresh] = useState(0);
   const [summary, setSummary] = useState<AnalyticsSummaryDto | null>(null);
   const [orders, setOrders] = useState<OrderDto[]>([]);
@@ -38,6 +27,25 @@ export default function Admin() {
   const [statusFilter, setStatusFilter] = useState("");
   const [paymentFilter, setPaymentFilter] = useState("");
   const user = getStoredUser();
+  const sections:Record<string,Tab>={Dashboard:"dashboard",Products:"menu",Orders:"orders",Reports:"reports",Analytics:"analytics",Kiosks:"kiosks"};
+  const scopedSuper=user?.role==="super_admin";
+  if(scopedSuper) Object.assign(sections,{Staff:"staff",Settings:"settings"});
+  const [hash, setHash] = useState(location.hash);
+  useEffect(() => {
+    const change = () => {
+      setHash(location.hash);
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener("hashchange", change);
+    return () => window.removeEventListener("hashchange", change);
+  }, []);
+  const [route, query] = hash.slice(1).split("?");
+  const filters = new URLSearchParams(query);
+  const current = Object.keys(sections).find(page => page.toLowerCase() === route) || "Dashboard";
+  const activeTab = sections[current];
+  const selectedStatus = filters.get("status") || "";
+  const status = statusColors.has(selectedStatus) || selectedStatus === "Unknown" ? selectedStatus : "";
+
 
   const [staffForm, setStaffForm] = useState({
     name: "",
@@ -103,7 +111,7 @@ export default function Admin() {
       if (!document.hidden) void reload();
     }, 30000) : undefined;
     return () => { live = false; clearInterval(timer); };
-  }, [token, orderParams, activeTab, retry]);
+  }, [token, kioskId, orderParams, activeTab, retry]);
 
   async function updateStatus(order: OrderDto, status: OrderStatus) {
     if (!token) return;
@@ -145,65 +153,35 @@ export default function Admin() {
     }
   }
 
-  const sections:Record<string,Tab>={Dashboard:"dashboard",Products:"menu",Orders:"orders",Reports:"reports",Analytics:"analytics",Kiosks:"kiosks"};
-  const scopedSuper=user?.role==="super_admin";
-  if(scopedSuper) Object.assign(sections,{Staff:"staff",Settings:"settings"});
   const restaurant = settings?.restaurantName;
   const title = scopedSuper ? "Super Admin" : user?.role === "manager" ? "Manager" : "Client Admin";
-  return <AdminShell title={restaurant ? title+" · "+restaurant : title} pages={Object.keys(sections)} current={Object.keys(sections).find(k=>sections[k]===activeTab)!} onPage={p=>{setActiveTab(sections[p]); history.replaceState(null,"",location.pathname+location.search+(p==="Products"?"#products":""));}}>
-    {error && <div role="alert">{error} <button onClick={() => refresh(n => n + 1)}>Retry</button></div>}
-    {scopedSuper && <a className="back-link" href={appPath("admin#clients")}>Back to clients</a>}
-    {["dashboard","orders"].includes(activeTab) && <label className="setting-field dashboard-kiosk">Kiosk
-      <select value={kioskId} onChange={e=>{setSummary(null);setOrders([]);setKioskId(e.target.value)}}>
+  const kioskFilter = (
+    <label className="setting-field dashboard-kiosk">
+      <span>Kiosk</span>
+      <select aria-label="Kiosk" value={kioskId} onChange={e=>{
+        setSummary(null);
+        setOrders([]);
+        setKioskId(e.target.value);
+      }}>
         <option value="">All kiosks</option>
         {devices.map(d=><option key={d.id} value={d.id}>{code(d)} · {d.name}</option>)}
       </select>
-    </label>}
+    </label>
+  );
+  return <AdminShell title={restaurant ? title+" · "+restaurant : title} pages={Object.keys(sections)}
+    current={current} dashboardFilter={kioskFilter} onPage={page=>{location.hash=page.toLowerCase();}}>
+    {error && <div role="alert">{error} <button onClick={() => refresh(n => n + 1)}>Retry</button></div>}
+    {scopedSuper && <a className="back-link" href={appPath("admin#clients")}>Back to clients</a>}
+    {activeTab==="orders" && kioskFilter}
     {activeTab==="kiosks" && <>
       {typeof settings?.restaurantId==="string" &&
         <div className="row-head"><h2>Registered kiosks</h2>
         <a className="secondary-button" target="_blank" rel="noopener" href={appPath("display?restaurantId="+encodeURIComponent(settings.restaurantId))}>Open token display</a></div>}
-      <Devices canEdit={scopedSuper||user?.role==="admin"} onRename={name=>setSettings(old=>({...old,restaurantName:name}))}/>
+      <Devices statusFilter={status} deviceFilter={filters.get("device") || ""} canEdit={scopedSuper||user?.role==="admin"} onRename={name=>setSettings(old=>({...old,restaurantName:name}))}/>
     </>}
-      {activeTab === "dashboard" && summary && (
-        <section className="space-y-4">
-          <div className="metrics-grid dashboard-metrics">
-            <PortalMetric color="#3b82f6" icon={Receipt} detail="Today" label="Paid Orders" value={summary.totalOrders} />
-            <PortalMetric color="#10b981" icon={IndianRupee} detail="Today" label="Revenue" value={formatRupees(summary.revenue)} />
-            <PortalMetric color="#8b5cf6" icon={ShoppingBag} detail="Today" label="Avg Order Value" value={formatRupees(summary.averageOrderValue)} />
-            <PortalMetric color="#f59e0b" icon={Clock} detail="In progress" label="Live Orders" value={Object.values(summary.liveByStatus).reduce((sum, value) => sum + value, 0)} />
-          </div>
-          <FleetCharts asOf={summary.asOf} trend={summary.revenueTrend} statuses={devices.filter(d=>!kioskId || d.id===kioskId).map(d=>d.status)}/>
-          <div className="dashboard-two-col">
-            <div className="module-card">
-              <h2 className="mb-3 text-2xl font-bold">Paid orders today · IST</h2>
-              {!summary.totalOrders ? <div className="chart-empty">No paid orders today.</div> : <div className="daily-plot">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={summary.hourlyVolume}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="hour" />
-                    <YAxis allowDecimals={false} />
-                    <Tooltip />
-                    <Bar dataKey="orders" name="Orders" maxBarSize={38} isAnimationActive={false} fill="#3b82f6" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>}
-            </div>
-            <div className="module-card">
-              <h2 className="mb-3 text-2xl font-bold">Top Items · Last 30 days</h2>
-              <div className="space-y-3">
-                {!summary.topItems.length && <div className="chart-empty">No items sold in the last 30 days.</div>}
-                {summary.topItems.map((item) => (
-                  <div key={item.name} className="flex items-center justify-between gap-4 border-b border-amber-100 pb-2 last:border-b-0">
-                    <span className="font-bold">{item.name}</span>
-                    <span>{item.quantity}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
+      {activeTab === "dashboard" && (summary
+        ? <ClientDashboard summary={summary} devices={devices} kioskId={kioskId} />
+        : !error && <p role="status">Loading dashboard…</p>)}
 
       {activeTab === "orders" && (
         <section className="space-y-4">
@@ -235,7 +213,7 @@ export default function Admin() {
         </section>
       )}
 
-      {activeTab === "menu" && token && <Products token={token} />}
+      {activeTab === "menu" && token && <Products token={token} startAdding={filters.get("add")==="1"} />}
 
       {activeTab === "staff" && (
         <section className="grid gap-4 xl:grid-cols-[380px_1fr]">

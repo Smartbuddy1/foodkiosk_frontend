@@ -207,7 +207,7 @@
   font-size: 22px;
   margin-bottom: 21px;
 }
-.food-admin.fleet .quick-actions-grid {
+.food-admin.overview .quick-actions-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .food-admin .quick-action-card {
@@ -537,10 +537,10 @@
   .food-admin .admin-main {
     padding-inline: 20px;
   }
-  .food-admin.fleet .quick-action-card {
+  .food-admin.overview .quick-action-card {
     padding: 16px;
   }
-  .food-admin.fleet .quick-action-card > svg {
+  .food-admin.overview .quick-action-card > svg {
     display: none;
   }
   .food-admin .page-tools > div:first-child {
@@ -581,7 +581,7 @@
     padding-inline: 13px;
     gap: 20px;
   }
-  .food-admin.fleet .quick-actions-grid {
+  .food-admin.overview .quick-actions-grid {
     grid-template-columns: minmax(0, 1fr);
   }
   .food-admin .quick-action-card {
