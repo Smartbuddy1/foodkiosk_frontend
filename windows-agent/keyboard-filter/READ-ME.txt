@@ -1,0 +1,53 @@
+FOOD KIOSK  |  WINDOWS SHORTCUTS  |  RC5
+
+1. ADMIN PC
+   Super Admin > Kiosk Updates
+   https://aaryainnovtech.com/foodkiosk/admin#kiosk-updates
+   Mini PC RC4 par ho to Food-Kiosk-rc5.foodrelease upload karein.
+   Purane version par pehle missing updates lagayein. RC1 > RC2 > RC3 > RC4 > RC5.
+   Ek test kiosk select karein. Payment aur print finish karke welcome screen
+   par rakhein. Publish karein. Installed aur 1.2.3-rc.5 check karein.
+   Sirf is update ke liye server pull, re-pair ya reinstall ki zarurat nahi.
+
+2. EXIT TEST
+   Ctrl + Shift + X dabayein. Galat code se app band nahi honi chahiye.
+   Installation ke wahi 10 digits daalein > Unlock & exit.
+   Payment ya printing ke dauran pehle order complete hone dein.
+   Windows setup ke liye kiosk passcode kahin bhi enter nahi karna hai.
+
+3. MINI PC PAR WINDOWS CHECK
+   Windows-Kiosk-Lock.zip copy karein > Extract All > SETUP.bat.
+   Windows edition apne aap dikhega. App update aur Windows setup alag hain.
+   Home / Pro par Windows Keyboard Filter nahi hai. RC5 app ka close aur
+   minimize protect karta hai. Windows key, Alt + Tab aur Ctrl + Alt + Delete
+   par full control ke liye supported edition chahiye.
+   Script block ho to security off na karein. IT se approved script chalwayein.
+
+4. ENTERPRISE / IoT ENTERPRISE / EDUCATION
+   Sirf dedicated Mini PC par. Pehle doosre Windows Administrator account
+   se sign-in test karein. App ke bina bhi admin tak pahunchne ka tareeka
+   verify karein. Kiosk ko alag Standard user par chalayein.
+   Ye rules PC ke SABHI Standard accounts par app band hone ke baad bhi
+   rahenge. Admin accounts exempt hain. Ease of Access shortcuts aur
+   Windows key 5 baar dabane ka breakout bhi band hoga.
+
+   SETUP.bat > Right click > Run as administrator.
+   1 = Status check. Koi setting nahi badlegi.
+   2 = Setup. Details padh kar KIOSK type karein.
+   Agar "Component enabled" aaye to restart karke option 2 dobara karein.
+   "Rules verified" ke baad restart karein. Option 1 se status check karein.
+   Standard kiosk account mein test karein. Admin account par nahi.
+
+5. CHECK
+   [ ] Windows key (5 baar bhi), Win + L, Alt + Tab, Alt + F4, Ctrl + Esc,
+       Ctrl + Shift + Esc aur Ctrl + Alt + Delete se kiosk nahi chhuta.
+   [ ] Ctrl + Shift + X se keypad khula. Cancel se order par wapas aaye.
+   [ ] Passcode se exit hua. Kiosk restart, touch search aur printer sahi hain.
+   [ ] Actual Mini PC par test ke baad hi baaki devices par apply karein.
+
+6. RESTORE
+   Windows Administrator account se SETUP.bat > Run as administrator >
+   3 > RESTORE > restart. Pichhle keyboard rules restore ho jayenge.
+   Windows ka optional component installed rahega.
+   Windows sign-out, shutdown, admin maintenance, power button aur touch
+   gestures alag controls hain. Ye setup keyboard aur app window ke liye hai.

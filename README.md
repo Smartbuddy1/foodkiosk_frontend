@@ -174,8 +174,11 @@ Staff press **Ctrl + Shift + X**, enter the same 10 digits and choose
 **Unlock & exit**. Pairing is still single-use on the server. A salted
 verifier in the encrypted Windows profile allows local exit offline.
 Resetting credentials on the server revokes the device key. The local
-exit code changes when the device pairs again. Windows security shortcuts
-remain available. This app controls its own window only.
+exit code changes when the device pairs again. On RC5 the kiosk protects
+its own window and staff keypad. For Windows keys and Ctrl + Alt + Delete,
+see [the separate Windows setup](windows-agent/keyboard-filter/READ-ME.txt).
+The setup checks the edition and needs administrator access to change rules
+for all standard users on a dedicated Mini PC. Home and Pro lack Keyboard Filter.
 
 The Windows driver must be installed for printing. A unique receipt queue
 is selected automatically. Set the intended thermal printer as the Windows

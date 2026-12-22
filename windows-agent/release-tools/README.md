@@ -110,3 +110,27 @@ the reviewed extracted folder as -Next. Roll out RC4 to one idle RC3 device
 first. Verify the heartbeat, pairing and printer, then test reconnecting
 after a short network interruption. New payments wait for a fresh check-in.
 A direct UPI payment requires the matching server and web deployments.
+
+## RC5 kiosk shortcuts
+
+Extract the signed RC4 file into a clean folder. Copy only the two files
+`operator.cjs` and `exit-guard.cjs` from `release-tools/rc5` over the extracted
+versions. Preserve the RC4 network code and pairing files. Test from `windows-agent`
+with `TEST_RC_FILE` pointing at the signed RC2 file.
+
+```powershell
+node --test desktop/*.test.cjs release-tools/rc3/reconnect.test.cjs release-tools/rc4/connection.test.cjs release-tools/rc5/lock.test.cjs
+.\keyboard-filter\Filter.Tests.ps1
+```
+
+Sign the extracted folder with `Build-FoodRC.ps1` and the signed RC4 as
+`-Previous`. Test one idle kiosk first. Confirm a valid operator exit with
+the existing passcode before applying a Windows policy. This release
+does not change Windows policy or require new server code.
+
+See [Mini PC setup](../keyboard-filter/READ-ME.txt) for the separate local
+administrator step. Microsoft [Keyboard Filter](https://learn.microsoft.com/en-us/windows/configuration/keyboard-filter/)
+is for supported editions on dedicated devices. Its [predefined keys](https://learn.microsoft.com/en-us/windows/configuration/keyboard-filter/predefined-key-combinations)
+cover Windows shortcuts. The [breakout and administrator settings](https://learn.microsoft.com/en-us/windows/configuration/keyboard-filter/wekf-settings)
+apply across the device. Keep administrators exempt. A keyboard policy
+cannot prevent shutdown, forced process termination or all touch gestures.
