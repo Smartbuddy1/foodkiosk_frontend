@@ -54,13 +54,13 @@ to paired checkout, publish the regular build below.
 
 Use the regular build below for Windows devices. The paired agent requests a
 payment session from the Food API and waits for server-confirmed capture.
-In `checkout_qr` mode the installed kiosk opens Razorpay Standard Checkout
-with only UPI QR enabled. The customer scans in a UPI app. In `direct_qr`
-mode the kiosk displays the standalone QR image. Both use the same Windows
-1.2.x pilot. Refresh the website on each idle kiosk after deployment.
+Enable and verify `direct_qr` on the API host before publishing this site.
+The customer scans the fixed-amount image in a UPI app. The kiosk collects
+no phone number or email. Dine-in and takeaway both use final menu prices,
+including chosen variants and add-ons. Refresh the website on each idle kiosk.
 
 The same URL in an ordinary browser uses sample items and simulated payments.
-Keep both secrets on the backend EC2. Only the public Key ID reaches Checkout.
+Keep Razorpay credentials on the backend EC2.
 Follow the [backend activation guide](https://github.com/Smartbuddy1/foodkiosk_backend/blob/main/deploy/backend/RAZORPAY.md)
 for the webhook and supervised scan before accepting payments.
 

@@ -93,3 +93,20 @@ Reusing a version with different content is rejected by the API.
 Run receiver regression tests with `TEST_RC_FILE` set to the RC2 path
 and `node --test desktop/*.test.cjs`. The backend test suite takes the same
 variable along with `TEST_DATABASE_URL` pointing at disposable PostgreSQL.
+
+## RC4 connection update
+
+Use the signed 1.2.3-rc.3 file as the previous release. Extract it into a
+new directory and copy only `release-tools/rc4/main.cjs` over its `main.cjs`.
+Keep the signed RC3 pairing and printer files. Run the tests below from
+`windows-agent` with `TEST_RC_FILE` set to the signed RC2 file.
+
+```powershell
+node --test desktop/*.test.cjs release-tools/rc3/reconnect.test.cjs release-tools/rc4/connection.test.cjs
+```
+
+Sign with the existing builder using the signed RC3 file as -Previous and
+the reviewed extracted folder as -Next. Roll out RC4 to one idle RC3 device
+first. Verify the heartbeat, pairing and printer, then test reconnecting
+after a short network interruption. New payments wait for a fresh check-in.
+A direct UPI payment requires the matching server and web deployments.

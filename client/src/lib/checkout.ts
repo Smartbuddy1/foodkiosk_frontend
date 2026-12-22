@@ -32,7 +32,7 @@ declare global {
         packagingCharge: number;
         total: number;
       }>;
-      payment(action: "create", data: OrderInput & { checkoutQr: true }): Promise<UpiQr>;
+      payment(action: "create", data: OrderInput & { expectedAmount: number }): Promise<UpiQr>;
       payment(
         action: "qr-status" | "qr-cancel",
         data: { id: string; waitForCapture?: boolean },
@@ -52,24 +52,25 @@ export function savedQr(): UpiQr | null {
   }
   return null;
 }
-export function markSubmitted(qr: UpiQr) {
-  try {
-    sessionStorage.setItem(key, JSON.stringify({ ...qr, submitted: true }));
-  } catch {
-    // Storage failure must not prevent server verification of the callback.
-  }
-}
 export function clearQr() {
   sessionStorage.removeItem(key);
 }
-export async function checkout(input: OrderInput) {
+export async function checkout(input: OrderInput, total: number) {
   if (!window.foodDevice) throw new Error("Kiosk connection unavailable");
   if (!window.foodDevice.upiQr)
     throw new Error("Update the kiosk agent to enable UPI QR payments");
-  const payment = await window.foodDevice.payment("create", { ...input, checkoutQr: true });
-  if ((!payment.imageUrl && !payment.checkoutKeyId) || !payment.expiresAt)
-    throw new Error("Please update the payment service");
-  sessionStorage.setItem(key, JSON.stringify(payment));
+  const expectedAmount = Math.round(total * 100);
+  const payment = await window.foodDevice.payment("create", { ...input, expectedAmount });
+  if (!/^qr_[a-zA-Z0-9]+$/.test(payment.id) || payment.checkoutKeyId ||
+      !payment.imageUrl?.startsWith("https://") || payment.amount !== expectedAmount ||
+      !Number.isFinite(payment.expiresAt)) {
+    if (/^(qr|order)_[a-zA-Z0-9]+$/.test(payment.id))
+      await window.foodDevice.payment("qr-cancel", { id: payment.id }).catch(() => {});
+    throw new Error("Direct UPI QR is unavailable. Please contact staff.");
+  }
+  try { sessionStorage.setItem(key, JSON.stringify(payment)); } catch {
+    // Keep showing the live QR even if local storage is unavailable.
+  }
   return payment;
 }
 // Finish a signed callback from a checkout opened before the QR-only upgrade.

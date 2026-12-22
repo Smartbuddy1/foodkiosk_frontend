@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, LoaderCircle, ScanLine, ShieldCheck } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import type { OrderDto } from "@food/shared";
-import { markSubmitted, type UpiQr } from "../lib/checkout";
-import { openDesktopQr } from "../lib/desktopQr";
+import type { UpiQr } from "../lib/checkout";
 import { formatRupees } from "../lib/format";
 import "./upi.css";
 
@@ -22,7 +21,6 @@ export default function UpiPayment(props: Props) {
   callbacks.current = props;
   const [now, setNow] = useState(Date.now);
   const [closing, setClosing] = useState(false);
-  const [submitted, setSubmitted] = useState(!!qr?.submitted);
   const [warning, setWarning] = useState("");
   const [imageError, setImageError] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -79,18 +77,9 @@ export default function UpiPayment(props: Props) {
     };
   }, [qr, preview, closing]);
 
-  const waiting = closing || !seconds || submitted;
-  useEffect(() => {
-    if (preview || !qr?.checkoutKeyId || waiting) return;
-    const controller = new AbortController();
-    void openDesktopQr(qr, controller.signal, () => {
-      setSubmitted(true);
-      markSubmitted(qr);
-    }, () => setClosing(true)).catch(() => {
-      if (!controller.signal.aborted) setImageError(true);
-    });
-    return () => controller.abort();
-  }, [qr, preview, waiting, retry]);
+  // A restored pre-upgrade Checkout can still settle. Poll it without reopening the form.
+  const legacy = !preview && !!qr && !!(qr.checkoutKeyId || qr.id.startsWith("order_"));
+  const waiting = closing || !seconds || qr?.submitted || legacy;
   if (!qr)
     return (
       <section className="upi-screen">
@@ -138,11 +127,6 @@ export default function UpiPayment(props: Props) {
               >
                 {t("Reload QR image")}
               </button>
-            ) : qr.checkoutKeyId ? (
-              <div role="status">
-                <LoaderCircle className="animate-spin mx-auto text-ember" size={40} />
-                <p>{t("Generating UPI QR…")}</p>
-              </div>
             ) : (
               <img
                 key={retry}
@@ -185,7 +169,7 @@ export default function UpiPayment(props: Props) {
           </>
         )}
         {warning && <p role="alert">{t(warning)}</p>}
-        {!waiting && (
+        {(!waiting || (legacy && !qr.submitted && !closing && seconds > 0)) && (
           <button
             className="upi-back"
             onClick={() => (preview ? props.onClose(false) : setClosing(true))}

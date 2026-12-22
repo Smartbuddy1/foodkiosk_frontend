@@ -1,4 +1,4 @@
-import { formatRupees, getTaxRateForCategory, DEFAULT_PACKAGING_CHARGE } from "@food/shared";
+import { formatRupees } from "@food/shared";
 import type { MenuItemDto, OrderStatus, OrderType } from "@food/shared";
 
 export { formatRupees };
@@ -24,19 +24,16 @@ export function statusTone(status: OrderStatus) {
 
 export function estimateTotals(
   lines: Array<{ item: MenuItemDto; quantity: number; unitPrice: number }>,
-  orderType: OrderType
+  _orderType: OrderType
 ) {
-  const subtotal = lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
-  const tax = lines.reduce((sum, line) => {
-    const category = line.item.category?.name ?? "";
-    return sum + line.unitPrice * line.quantity * getTaxRateForCategory(category);
-  }, 0);
-  const packagingCharge = orderType === "takeaway" ? DEFAULT_PACKAGING_CHARGE : 0;
+  const subtotal = lines.reduce(
+    (sum, line) => sum + Math.round(line.unitPrice * 100) * line.quantity, 0
+  ) / 100;
   return {
     subtotal,
-    tax,
-    packagingCharge,
+    tax: 0,
+    packagingCharge: 0,
     discount: 0,
-    total: Math.max(subtotal + tax + packagingCharge, 0)
+    total: Math.max(subtotal, 0)
   };
 }

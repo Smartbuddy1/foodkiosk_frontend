@@ -92,7 +92,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       const issue = body.issues[0];
       throw new Error([issue.path?.join(" · "), issue.message].filter(Boolean).join(" — "));
     }
-    throw new Error(body.message ?? `Request failed with ${response.status}`);
+    throw Object.assign(new Error(body.message ?? `Request failed with ${response.status}`), { status: response.status });
   }
 
   if (response.status === 204) return undefined as T;
@@ -101,8 +101,8 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
 export const api = {
   health: () => request<{ ok: boolean }>("/health"),
-  categories: (id:string,kiosk="") => request<{ categories: CategoryDto[]; brand?:import("../pages/ProfileFields").Display }>("/menu/categories?restaurantId="+encodeURIComponent(id)+kiosk),
-  items: (params = "") => request<{ items: MenuItemDto[] }>(`/menu/items${params}`),
+  categories: (id:string,kiosk="",signal?:AbortSignal) => request<{ categories: CategoryDto[]; brand?:import("../pages/ProfileFields").Display }>("/menu/categories?restaurantId="+encodeURIComponent(id)+kiosk,{signal}),
+  items: (params = "",signal?:AbortSignal) => request<{ items: MenuItemDto[] }>(`/menu/items${params}`,{signal}),
   readyTokens: () =>
     request<{ tokens: Array<{ id: number; tokenNumber: number; status: OrderStatus; updatedAt: string }> }>(
       "/kds/ready"+location.search

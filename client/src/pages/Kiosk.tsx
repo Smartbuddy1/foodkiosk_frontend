@@ -184,7 +184,7 @@ function MenuCart({
           </span>
         </button>
         <div className="menu-cart-total" aria-live="polite" aria-atomic="true">
-          <span>{t(preview ? "Total" : "Est. total")}</span>
+          <span>{t("Total")}</span>
           <strong>{formatRupees(total)}</strong>
         </div>
         <button type="button" className="menu-checkout" onClick={onReview}>
@@ -207,28 +207,12 @@ function TotalsTable({
   totals,
   t
 }: {
-  totals: { subtotal: number; tax: number; packagingCharge: number; discount: number; total: number };
+  totals: { total: number };
   t: (text: string) => string;
 }) {
   return (
     <div className="review-totals space-y-2 text-lg">
-      <div className="flex justify-between">
-        <span>{t("Subtotal")}</span>
-        <strong>{formatRupees(totals.subtotal)}</strong>
-      </div>
-      <div className="flex justify-between">
-        <span>{t("Taxes")}</span>
-        <strong>{formatRupees(totals.tax)}</strong>
-      </div>
-      {totals.packagingCharge > 0 && <div className="flex justify-between">
-        <span>{t("Packaging")}</span>
-        <strong>{formatRupees(totals.packagingCharge)}</strong>
-      </div>}
-      {totals.discount > 0 && <div className="flex justify-between">
-        <span>{t("Discount")}</span>
-        <strong>-{formatRupees(totals.discount)}</strong>
-      </div>}
-      <div className="flex justify-between border-t border-amber-200 pt-3 text-2xl">
+      <div className="flex justify-between text-2xl">
         <span>{t("Total")}</span>
         <strong>{formatRupees(totals.total)}</strong>
       </div>
@@ -620,35 +604,60 @@ function KioskFlow() {
   useEffect(()=>{
     let live=true;
     if (preview) return;
+    let missed = 0;
+    let timer: number;
     const check=async()=>{
       try {
         const status=await window.foodDevice?.status();
+        missed = 0;
         if(live) setDevice(status ?? {issue:"Kiosk agent offline",restaurantId:""});
-      } catch { if(live) setDevice({issue:"Kiosk offline",restaurantId:""}); }
+      } catch {
+        if(live && ++missed >= 2) setDevice({issue:"Kiosk agent offline",restaurantId:""});
+      }
+      if(live) timer=window.setTimeout(check,missed ? 750 : 2000);
     };
     void check();
-    const timer=setInterval(check,2000);
-    return ()=>{live=false;clearInterval(timer)};
+    return ()=>{live=false;clearTimeout(timer)};
   },[]);
   useEffect(()=>{
     let live=true;
     if (hostedDemo) return;
     setMenuReady(false);
-    if(!device.restaurantId || device.issue) return;
+    if(!device.restaurantId) return;
     const scope=device.kioskId?"&kioskId="+encodeURIComponent(device.kioskId):"";
-    const load=()=>Promise.all([api.categories(device.restaurantId,scope),api.items("?restaurantId="+encodeURIComponent(device.restaurantId)+scope)]).then(([c,i])=>{
-      if(live){
+    let failures = 0;
+    let timer: number;
+    let request: AbortController;
+    const load = async () => {
+      request = new AbortController();
+      const timeout = window.setTimeout(() => request.abort(), 8000);
+      try {
+        const [c,i] = await Promise.all([
+          api.categories(device.restaurantId,scope,request.signal),
+          api.items("?restaurantId="+encodeURIComponent(device.restaurantId)+scope,request.signal),
+        ]);
+        if(!live) return;
         setBrand(c.brand);
         setCategories(c.categories);
         setActiveCategory(id=>c.categories.some(cat=>cat.id===id) ? id : "all");
         setItems(i.items.map(item=>({...item,imageUrl:photoUrl(item.imageUrl)})));
+        failures = 0;
         setMenuReady(true);
+      } catch (error) {
+        if(!live) return;
+        request.abort();
+        // One interrupted refresh should not hide a loaded menu. A revoked
+        // kiosk or menu must stop taking orders immediately.
+        const status = (error as {status?:number}).status;
+        if (++failures >= 2 || (status && [401,403,404].includes(status))) setMenuReady(false);
+      } finally {
+        clearTimeout(timeout);
+        if(live) timer=window.setTimeout(load,failures ? 2500 : 15000);
       }
-    }).catch(()=>{if(live)setMenuReady(false)});
+    };
     void load();
-    const timer=setInterval(load,15000);
-    return ()=>{live=false;clearInterval(timer)};
-  },[device.restaurantId,device.issue,device.kioskId]);
+    return ()=>{live=false;clearTimeout(timer);request?.abort()};
+  },[device.restaurantId,device.kioskId]);
   // An edit takes effect while shopping. Leave a submitted payment and its receipt intact.
   useEffect(()=>{
     if (!menuReady || !safeToReset || step==="welcome") return;
@@ -659,7 +668,9 @@ function KioskFlow() {
       setToast("Menu updated. An unavailable product was removed.");
     }
   },[items,menuReady,cart,selectedItem,safeToReset,step]);
-  const issue=device.issue || (!menuReady ? "Menu unavailable" : "");
+  const issue=device.issue || (!menuReady ? "Loading menu" : "");
+  const serviceMessage = issue === "Internet offline" || issue === "Kiosk offline"
+    ? "Reconnecting to kiosk service…" : issue;
   useEffect(() => {
     if (step !== "receipt" || !createdOrder) return;
     const deadline = Date.now() + RECEIPT_SECONDS * 1000;
@@ -701,18 +712,27 @@ function KioskFlow() {
   );
 
   const [quote,setQuote]=useState<typeof estimated|null>(null);
+  const [quoteRetry, setQuoteRetry] = useState(0);
   useEffect(()=>{
     setQuote(null);
     if(step!=="review") return;
-    if (preview) return;
+    if (preview || issue) return;
     let active=true;
     const timer=setTimeout(()=>{
       window.foodDevice?.payment("quote",toOrderInput(cart,orderType,paymentMethod))
-        .then(value=>{if(active){setQuote(value);setPaymentError("")}})
+        .then(value=>{
+          if(!active) return;
+          if (value.tax || value.packagingCharge || value.discount ||
+              Math.round(value.total * 100) !== Math.round(estimated.total * 100)) {
+            setPaymentError("Menu prices changed. Please update your cart.");
+            return;
+          }
+          setQuote(value);setPaymentError("");
+        })
         .catch(e=>{if(active)setPaymentError(e.message)});
     },250);
     return ()=>{active=false;clearTimeout(timer)};
-  },[step,cart,orderType,paymentMethod]);
+  },[step,cart,orderType,paymentMethod,issue,estimated.total,quoteRetry]);
   const totals=quote ?? estimated;
 
   useEffect(() => {
@@ -750,7 +770,7 @@ function KioskFlow() {
     try{
       const payment=preview?{
         id:"demo-"+Date.now(),amount:Math.round(totals.total*100),expiresAt:Date.now()+180000,imageUrl:""
-      }:await checkout(toOrderInput(cart,orderType,paymentMethod));
+      }:await checkout(toOrderInput(cart,orderType,paymentMethod), totals.total);
       setQr(payment);
     }catch(error){
       setQrError(error instanceof Error?error.message:"Unable to create UPI QR");
@@ -768,7 +788,7 @@ function KioskFlow() {
   return (
     <main lang={languages[language].code} className="kiosk min-h-dvh bg-cream font-cambria text-ink">
       {recovering && <div role="status" className="fixed inset-0 z-50 grid place-content-center bg-white p-8 text-center text-3xl">{t("Confirming your payment. Your token will appear here.")}</div>}
-      {issue && <div role="status" className={"fixed z-40 bg-white text-center text-ink p-5 shadow-kiosk " + (step==="welcome" || step==="receipt" || step==="payment" || processing ? "top-2 right-2 rounded-lg" : "inset-0 grid place-content-center text-4xl")} >{t(preview ? "Loading menu" : "Kiosk offline")} &middot; {t(issue)}</div>}
+      {issue && <div role="status" className={"fixed z-40 bg-white text-center text-ink p-5 shadow-kiosk " + (step==="welcome" || step==="receipt" || step==="payment" || processing ? "top-2 right-2 rounded-lg" : "inset-0 grid place-content-center text-4xl")}>{t(serviceMessage)}</div>}
       {(step==="welcome" || step==="menu") && toast && <div className="pointer-events-none fixed left-1/2 top-5 z-50 -translate-x-1/2 rounded-md bg-ink px-5 py-3 text-white shadow-kiosk">{t(toast)}</div>}
 
       {canShowSaver && saver && brand && <IdleMedia brand={brand} close={()=>showSaver(false)} start={()=>{showSaver(false);setStep("language")}}/>}
@@ -893,6 +913,8 @@ function KioskFlow() {
             </div>
             <aside className="rounded-lg border border-amber-200 bg-white p-5">
               {(paymentError || qrError) && <p className="mb-3 text-red-700" role="alert">{t(paymentError || qrError)}</p>}
+              {paymentError && !quote && !issue && <button className="mb-4 rounded-md border px-5 py-3 font-bold"
+                onClick={()=>{setPaymentError("");setQuoteRetry(n=>n+1)}}>{t("Retry")}</button>}
               <TotalsTable totals={totals} t={t} />
               <button
                 className="kiosk-action mt-6 w-full rounded-md bg-ember px-5 py-3 text-xl font-bold text-white"
