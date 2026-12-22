@@ -670,8 +670,10 @@ function KioskFlow() {
     }
   },[items,menuReady,cart,selectedItem,safeToReset,step]);
   const issue=device.issue || (!menuReady ? "Loading menu" : "");
-  const serviceMessage = issue === "Internet offline" || issue === "Kiosk offline"
-    ? "Reconnecting to kiosk service…" : issue;
+  // Older agents can send both a generic prefix and the actual reason.
+  const reason = issue.replace(/^(?:Kiosk offline\s*\u00b7\s*)+/i, "").trim();
+  const serviceMessage = /^(?:Internet|Kiosk) offline$/i.test(reason)
+    ? "Reconnecting to kiosk service\u2026" : reason || "Kiosk offline";
   useEffect(() => {
     if (step !== "receipt" || !createdOrder) return;
     const deadline = Date.now() + RECEIPT_SECONDS * 1000;
@@ -789,7 +791,7 @@ function KioskFlow() {
   return (
     <main lang={languages[language].code} className="kiosk min-h-dvh bg-cream font-cambria text-ink">
       {recovering && <div role="status" className="fixed inset-0 z-50 grid place-content-center bg-white p-8 text-center text-3xl">{t("Confirming your payment. Your token will appear here.")}</div>}
-      {issue && <div role="status" className={"fixed z-40 bg-white text-center text-ink p-5 shadow-kiosk " + (step==="welcome" || step==="receipt" || step==="payment" || processing ? "top-2 right-2 rounded-lg" : "inset-0 grid place-content-center text-4xl")}>{t(serviceMessage)}</div>}
+      {issue && !recovering && <div role="status" aria-atomic="true" data-kiosk-status="" className={"fixed z-40 bg-white text-center text-ink p-5 shadow-kiosk " + (step==="welcome" || step==="receipt" || step==="payment" || processing ? "top-2 right-2 rounded-lg" : "inset-0 grid place-content-center text-4xl")}>{t(serviceMessage)}</div>}
       {(step==="welcome" || step==="menu") && toast && <div className="pointer-events-none fixed left-1/2 top-5 z-50 -translate-x-1/2 rounded-md bg-ink px-5 py-3 text-white shadow-kiosk">{t(toast)}</div>}
 
       {canShowSaver && saver && brand && <IdleMedia brand={brand} close={()=>showSaver(false)} start={()=>{showSaver(false);setStep("language")}}/>}
@@ -918,7 +920,7 @@ function KioskFlow() {
               ))}
             </div>
             <aside className="rounded-lg border border-amber-200 bg-white p-5">
-              {(paymentError || qrError) && <p className="mb-3 text-red-700" role="alert">{t(paymentError || qrError)}</p>}
+              {!issue && (paymentError || qrError) && <p className="mb-3 text-red-700" role="alert">{t(paymentError || qrError)}</p>}
               {paymentError && !quote && !issue && <button className="mb-4 rounded-md border px-5 py-3 font-bold"
                 onClick={()=>{setPaymentError("");setQuoteRetry(n=>n+1)}}>{t("Retry")}</button>}
               <TotalsTable totals={totals} t={t} />

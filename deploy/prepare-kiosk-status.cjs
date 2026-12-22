@@ -1,0 +1,36 @@
+// Backport UI changes to the Checkout build without changing its payment or pricing code.
+// Only run on a temporary source export of ed98264 with the photo changes applied.
+const fs = require("node:fs");
+const path = require("node:path");
+const root = path.resolve(__dirname, "..");
+const stage = path.resolve(process.argv[2]);
+if (stage === root || fs.existsSync(path.join(stage, ".git"))) throw Error("Use a temporary source export.");
+const file = "client/src/pages/Kiosk.tsx";
+function source(dir) {
+  return fs.readFileSync(path.join(dir, file), "utf8").replace(/\r\n/g, "\n");
+}
+const current = source(root);
+let old = source(stage);
+if (!old.includes('t(issue)}</div>') || !old.includes('className="product-info p-3"'))
+  throw Error("Unexpected kiosk source.");
+function replaceBlock(begin, end) {
+  function range(text) {
+    const start = text.indexOf(begin);
+    const stop = text.indexOf(end, start);
+    if (start < 0 || stop < 0 || text.indexOf(begin, start + 1) >= 0) throw Error("Review kiosk source before backport.");
+    return [start, stop];
+  }
+  const [first,last] = range(old);
+  old = old.slice(0,first) + current.slice(...range(current)) + old.slice(last);
+}
+replaceBlock('  useEffect(()=>{\n    let live=true;\n    if (preview) return;\n', '  // An edit takes effect');
+replaceBlock("  const issue=device.issue", "\n  useEffect(");
+replaceBlock('      {issue && ', '\n      {(step==="welcome" || step==="menu") && toast');
+old = old.replace('{(paymentError || qrError) && <p','{!issue && (paymentError || qrError) && <p');
+if (!old.includes("data-kiosk-status") || !old.includes("!issue && (paymentError || qrError)"))
+  throw Error("Missing kiosk status guard.");
+fs.writeFileSync(path.join(stage,file),old);
+for (const name of ["lib/api.ts", "utils/translations.ts"]) {
+  const src = path.join("client/src",name);
+  fs.copyFileSync(path.join(root,src), path.join(stage,src));
+}
