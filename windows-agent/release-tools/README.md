@@ -134,3 +134,25 @@ is for supported editions on dedicated devices. Its [predefined keys](https://le
 cover Windows shortcuts. The [breakout and administrator settings](https://learn.microsoft.com/en-us/windows/configuration/keyboard-filter/wekf-settings)
 apply across the device. Keep administrators exempt. A keyboard policy
 cannot prevent shutdown, forced process termination or all touch gestures.
+
+## RC6 single-touch input
+
+Start with an extract of signed RC5. Copy only `release-tools/rc6/preload.cjs`
+over the extracted preload. Do not replace the original desktop preload used
+to calculate the RC1 baseline. The kiosk uses native click activation, with
+no matching click ID or global timer. The browser cancels a scroll and the
+preload filters multi-finger taps. Quantity and search accept rapid repeats.
+
+From the frontend repository, run `npm run build` and
+`node client/tests/kiosk-touch.e2e.cjs` with Playwright and the Windows
+agent's Electron installed. The test uses a hidden window and local fixtures.
+Set `TOUCH_PRELOAD` to the full extracted preload path to verify a candidate.
+Then sign with `Build-FoodRC.ps1`, passing signed RC5 as `-Previous`.
+
+Publish the website update for the larger menu and welcome touch targets.
+In Super Admin > Kiosk Updates, select one paired RC5 kiosk and upload
+`Food-Kiosk-rc6.foodrelease`. Let receipts finish and keep the kiosk idle at
+welcome with the printer online. Check for Installed and version 1.2.3-rc.6.
+Check the physical screen before publishing to other kiosks. Test a slow swipe,
+one tap on a photo, quick repeats on quantity and search, and remove the test
+item. The operator shortcut, printer settings and existing pairing are preserved.

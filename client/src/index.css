@@ -60,6 +60,37 @@ button {
   overflow: clip;
 }
 
+/* Keep the browser's native click and scroll cancellation on every display size. */
+.kiosk :is(button, input, textarea, select, a, [role="button"]) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgba(195, 64, 9, .14);
+}
+.kiosk button {
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.kiosk button:enabled:active { box-shadow: inset 0 0 0 100vmax rgb(15 23 42 / 10%); }
+.kiosk button:disabled { cursor: default; }
+.kiosk-review .kiosk-action:disabled { opacity: .65; }
+.kiosk .page-transition { animation: kiosk-fade 100ms ease-out; }
+@keyframes kiosk-fade { from { opacity: .8; } }
+@media (prefers-reduced-motion: reduce) {
+  .kiosk .page-transition { animation: none; }
+}
+
+/* One real button per card. The hit area also covers the photo and title. */
+.kiosk-products article { position: relative; }
+.kiosk-welcome > div { position: static; z-index: 1; }
+.kiosk-welcome button:enabled::after,
+.kiosk-products article button:enabled::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.kiosk-products article:has(button:enabled:active) {
+  border-color: #c8400b;
+}
+
 .detail-content { grid-template-columns: minmax(0, 1fr); }
 .detail-photo {
   place-self: start center;

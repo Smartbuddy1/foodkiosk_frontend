@@ -94,6 +94,10 @@ async function test() {
       } else
         window.foodDevice = {
           upiQr: true,
+          async payment(action) {
+            if (action !== "quote") throw Error("Unexpected payment operation");
+            return { subtotal: 100, total: 100, tax: 0, discount: 0, packagingCharge: 0 };
+          },
           status: async () => ({
             restaurantId: "1",
             kioskId: "counter",
@@ -209,6 +213,7 @@ async function test() {
     await fit(".cart-items img");
     await page.locator(".kiosk-cart .kiosk-action").click();
     await fit(".review-items img");
+    await page.locator(".kiosk-review .kiosk-action:enabled").waitFor();
     assert.deepEqual(errors, []);
     console.log(
       "PASS admin upload, mixed aspect ratios, fallback, six kiosk sizes, details, cart and order review",

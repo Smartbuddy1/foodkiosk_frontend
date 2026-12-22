@@ -27,6 +27,11 @@ replaceBlock('  useEffect(()=>{\n    let live=true;\n    if (preview) return;\n'
 replaceBlock("  const issue=device.issue", "\n  useEffect(");
 replaceBlock('      {issue && ', '\n      {(step==="welcome" || step==="menu") && toast');
 replaceBlock('            <div className="kiosk-products', '\n          </div>\n          {cart.length > 0 && (');
+// Request the review total immediately. Keep the existing quote calculation.
+old = old.replace("    },250);", "    },0);");
+replaceBlock("  const totals=quote ?? estimated;", "\n  useEffect(() => {\n    if (!addition)");
+replaceBlock("              <TotalsTable totals={totals} t={t} />", "\n            </aside>");
+if (!old.includes("aria-busy={checkingTotal}")) throw Error("Missing review feedback.");
 old = old.replace('{(paymentError || qrError) && <p','{!issue && (paymentError || qrError) && <p');
 if (!old.includes("data-kiosk-status") || !old.includes("!issue && (paymentError || qrError)"))
   throw Error("Missing kiosk status guard.");

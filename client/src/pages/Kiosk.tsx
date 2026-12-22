@@ -733,10 +733,11 @@ function KioskFlow() {
           setQuote(value);setPaymentError("");
         })
         .catch(e=>{if(active)setPaymentError(e.message)});
-    },250);
+    },0);
     return ()=>{active=false;clearTimeout(timer)};
   },[step,cart,orderType,paymentMethod,issue,estimated.total,quoteRetry]);
   const totals=quote ?? estimated;
+  const checkingTotal = !preview && !quote && !paymentError && !issue;
 
   useEffect(() => {
     if (!addition) return;
@@ -876,7 +877,7 @@ function KioskFlow() {
                   {item.description?.trim() && <p className="mt-1 text-sm sm:text-base text-steel">{menuText(item.description)}</p>}
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                     <strong className="whitespace-nowrap text-xl sm:text-2xl">{formatRupees(item.price)}</strong>
-                    <button className="flex items-center gap-1 sm:gap-2 rounded-md bg-ember px-4 py-2 sm:px-5 font-bold text-white disabled:bg-slate-400" disabled={!item.isAvailable} onClick={()=>setSelectedItem(item)}><Plus size={20}/>{item.isAvailable?t("Add"):t("Out")}</button>
+                    <button type="button" aria-haspopup="dialog" className="flex items-center gap-1 sm:gap-2 rounded-md bg-ember px-4 py-2 sm:px-5 font-bold text-white disabled:bg-slate-400" disabled={!item.isAvailable} onClick={()=>setSelectedItem(item)}><Plus size={20}/>{item.isAvailable?t("Add"):t("Out")}</button>
                   </div>
                 </div>
               </article>)}</div>
@@ -926,9 +927,10 @@ function KioskFlow() {
               <TotalsTable totals={totals} t={t} />
               <button
                 className="kiosk-action mt-6 w-full rounded-md bg-ember px-5 py-3 text-xl font-bold text-white"
+                aria-busy={checkingTotal}
                 disabled={(!preview && !quote) || !!issue || processing} onClick={confirmPayment}
               >
-                {t("Continue to Payment")}
+                {t(checkingTotal ? "Checking total..." : "Continue to Payment")}
               </button>
             </aside>
           </div>

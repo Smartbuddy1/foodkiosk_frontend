@@ -12,7 +12,6 @@
 
   .kiosk button, .kiosk input {
     min-height: var(--touch-size);
-    touch-action: manipulation;
   }
 
   .kiosk .kiosk-action, .kiosk .upi-demo, .kiosk .upi-back {
@@ -68,7 +67,6 @@
     border-radius: .35rem;
   }
   .menu-categories button { flex-grow: 1; min-width: 3rem; padding-inline: .5rem; }
-  .kiosk-products article { position: relative; }
   .kiosk-products .diet-badge { position: absolute; top: .65rem; right: .65rem; }
   .kiosk-products h2 { font-size: 1.25rem; line-height: 1.15; }
   .kiosk-products p { font-size: .94rem; line-height: 1.35; }
@@ -183,7 +181,6 @@
   .kiosk-products { padding: .6rem; gap: .55rem; }
   .kiosk-products .product-info { padding: .55rem; }
   .kiosk-products .product-info > div:last-child { flex-direction: column; align-items: stretch; gap: .4rem; }
-  .kiosk-products article { position: relative; }
   .kiosk-products .diet-badge { position: absolute; top: .4rem; right: .4rem; }
 }
 @media (max-width: 539px) {
