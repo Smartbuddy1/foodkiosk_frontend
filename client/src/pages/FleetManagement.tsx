@@ -206,7 +206,7 @@ function PairingFields({ device, editOnly = false }: { device?: Device; editOnly
   );
 }
 export type Editor =
-  | { kind: "Client"; record?: Client }
+  | { kind: "Client"; record?: Client; loginOnly?: boolean }
   | { kind: "Project"; record?: Project }
   | { kind: "Kiosk" | "Service"; record?: Device };
 export function FleetEditor({
@@ -214,15 +214,19 @@ export function FleetEditor({
   clients,
   close,
   reload,
+  onLoginSaved,
 }: {
   editor: Editor;
   clients: Client[];
   close: () => void;
   reload: () => void;
+  onLoginSaved?: (message:string) => void;
 }) {
   const { kind, record } = editor;
   const c = editor.kind === "Client" ? editor.record : undefined;
-  const admin = c?.users[0];
+  const loginOnly = editor.kind === "Client" && !!editor.loginOnly && !!c;
+  const [adminId, setAdminId] = useState(c?.users[0]?.id);
+  const admin = c?.users.find(user => user.id === adminId);
   const project = editor.kind === "Project" ? editor.record : undefined;
   const kiosk =
     editor.kind === "Kiosk" || editor.kind === "Service"
@@ -237,7 +241,7 @@ export function FleetEditor({
   const projects =
     clients.find((r) => r.id === owner)?.projects.filter((p) => p.isActive) ||
     [];
-  const title = resetting
+  const title = loginOnly ? (admin ? "Set password" : "Create login") : resetting
     ? "Set ID and passcode"
     : kind === "Service"
       ? "Service · " + code(kiosk!)
@@ -255,32 +259,80 @@ export function FleetEditor({
     setError("");
     const f = new FormData(e.currentTarget);
     const name = f.get("name"),
-      isActive = f.has("active");
+      isActive = loginOnly ? c!.isActive : f.has("active");
     try {
       if (kind === "Client") {
-        const restaurant = {
-          name,
-          isActive,
-          kioskHeading: f.get("heading"),
-          kioskDescription: f.get("description"),
-          ...readDisplay(f),
-        };
-        const user = {
-          id: admin?.id,
-          name: f.get("admin"),
-          email: f.get("email"),
-          password: f.get("password") || undefined,
-        };
-        if (c)
-          await api("/super-admin/restaurants/" + c.id, "PUT", {
-            ...restaurant,
-            admin: admin ? user : undefined,
-          });
-        else
+        const restaurant = loginOnly
+          ? {}
+          : {
+              name,
+              isActive,
+              kioskHeading: f.get("heading"),
+              kioskDescription: f.get("description"),
+              ...readDisplay(f),
+            };
+        const password = String(f.get("password") || "");
+        const email = String(f.get("email") || "")
+          .trim()
+          .toLowerCase();
+        const adminName = String(f.get("admin") || "").trim();
+        const needsLogin =
+          loginOnly ||
+          !c ||
+          !!admin ||
+          !!(email || adminName || password || f.get("confirmPassword"));
+        const passwordOnly = loginOnly && !!admin;
+        if (needsLogin && !passwordOnly && (!email || adminName.length < 2))
+          throw new Error(
+            "Enter the admin name and email to set up this login.",
+          );
+        if (needsLogin && (!admin || loginOnly) && !password)
+          throw new Error("Enter a password for this client login.");
+        if (
+          password &&
+          (password.trim().length < 6 ||
+            new TextEncoder().encode(password).length > 72)
+        )
+          throw new Error(
+            "Use at least 6 characters and up to 72 bytes for the admin password.",
+          );
+        if (password !== f.get("confirmPassword"))
+          throw new Error("Admin passwords do not match.");
+        const user = passwordOnly
+          ? { id: admin.id, password }
+          : {
+              id: admin?.id,
+              name: adminName,
+              email,
+              password: password || undefined,
+            };
+        if (c) {
+          const result = await api<{ passwordSaved?: boolean }>(
+            "/super-admin/restaurants/" + c.id,
+            "PUT",
+            {
+              ...restaurant,
+              admin: needsLogin ? user : undefined,
+            },
+          );
+          if (password && !result?.passwordSaved)
+            throw new Error(
+              "The API did not confirm the password change. Update the Food backend and retry.",
+            );
+        } else {
           await api("/super-admin/restaurants", "POST", {
             restaurant,
             admin: user,
           });
+        }
+        if (password)
+          onLoginSaved?.(
+            (admin ? "Password updated for " : "Client login created for ") +
+              email +
+              (isActive
+                ? ". Sign in on the Admin Login page."
+                : ". Activate this client before signing in."),
+          );
       } else if (kind === "Project") {
         const data = { name, isActive, description: f.get("description") };
         if (project)
@@ -451,7 +503,7 @@ export function FleetEditor({
                   </select>
                 </label>
               )}
-              <label>
+              {!loginOnly && <label>
                 {kind === "Client" ? "Restaurant" : kind} name
                 <input
                   name="name"
@@ -460,17 +512,35 @@ export function FleetEditor({
                   maxLength={100}
                   defaultValue={record?.name}
                 />
-              </label>
+              </label>}
               {kind === "Client" && (
                 <>
-                  {(!c || admin) && (
-                    <>
+                  <div className="wide">
+                    <strong>{loginOnly ? c?.name : "Client admin login"}</strong>
+                    <p>{loginOnly
+                      ? admin ? "Enter a new password. This signs the admin out on all devices." : "Create an admin account for this client to manage products and view orders."
+                      : admin
+                      ? "Leave both password fields blank to keep the current password. A new password signs this admin out on all devices."
+                      : c ? "No login yet. Fill in all four fields to create one, or leave them blank to edit only the shop."
+                      : "The client uses this email and password to manage products and view orders."}</p>
+                  </div>
+                  {c && c.users.length > 1 && (
+                    <label className="wide">Choose admin
+                      <select value={adminId} onChange={e=>setAdminId(Number(e.target.value))}>
+                        {c.users.map(user=><option key={user.id} value={user.id}>{user.email}</option>)}
+                      </select>
+                    </label>
+                  )}
+                  <div key={adminId || "new"} className="wide client-login-fields">
                       <label>
                         Admin name
                         <input
                           name="admin"
                           minLength={2}
-                          required
+                          autoComplete="off"
+                          required={loginOnly || !c || !!admin}
+                          readOnly={loginOnly && !!admin}
+                          tabIndex={loginOnly && admin ? -1 : undefined}
                           defaultValue={admin?.name}
                         />
                       </label>
@@ -479,36 +549,43 @@ export function FleetEditor({
                         <input
                           type="email"
                           name="email"
-                          required
+                          autoComplete="off"
+                          required={loginOnly || !c || !!admin}
+                          readOnly={loginOnly && !!admin}
+                          tabIndex={loginOnly && admin ? -1 : undefined}
                           defaultValue={admin?.email}
                         />
                       </label>
-                    </>
-                  )}
-                  {!c && (
                     <label>
-                      Admin password
+                      {admin ? "New admin password" : "Admin password"}
                       <input
                         name="password"
-                        required
+                        required={loginOnly || !c}
+                        autoFocus={loginOnly && !!admin}
                         type="password"
                         autoComplete="new-password"
+                        placeholder={admin && !loginOnly ? "Keep current password" : "At least 6 characters"}
                         minLength={6}
                         maxLength={72}
                       />
                     </label>
-                  )}
-                  <label>
+                    <label>
+                      Confirm password
+                      <input name="confirmPassword" type="password" autoComplete="new-password"
+                        required={loginOnly || !c} maxLength={72} placeholder="Repeat the password" />
+                    </label>
+                  </div>
+                  {!loginOnly && <label>
                     Kiosk heading
                     <input
                       name="heading"
                       maxLength={80}
                       defaultValue={c?.kioskHeading || ""}
                     />
-                  </label>
+                  </label>}
                 </>
               )}
-              {kind==="Client" && <DisplayFields value={c}/>}
+              {kind==="Client" && !loginOnly && <DisplayFields value={c}/>}
               {kind === "Kiosk" ? (
                 <>
                 <PairingFields device={kiosk} editOnly={!!kiosk} />
@@ -523,7 +600,7 @@ export function FleetEditor({
                 <ProductPicker key={owner} owner={owner} device={kiosk}/>
                 {kiosk && <a className="wide back-link" target="_blank" rel="noopener" href={appPath("preview?previewMenu="+owner+"&kiosk="+kiosk.id)}>Preview saved kiosk</a>}
                 </>
-              ) : (
+              ) : !loginOnly && (
                 <>
                   <label className="wide">
                     {kind === "Client" ? "Kiosk description" : "Description"}
@@ -566,6 +643,7 @@ export function FleetEditor({
           <button className="primary-button" disabled={busy}>
               {busy
                 ? "Saving…"
+                : loginOnly ? (admin ? "Save password" : "Create login")
                 : resetting ? "Save ID and passcode"
                 : kind === "Service"
                   ? kiosk?.enabled

@@ -62,6 +62,7 @@ export default function SuperAdmin() {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [editor, setEditor] = useState<Editor>();
+  const [loginMessage, setLoginMessage] = useState("");
   const last = useRef(0);
   async function load() {
     const n = ++last.current;
@@ -82,6 +83,7 @@ export default function SuperAdmin() {
   }
   useEffect(() => {
     const change = () => {
+      setLoginMessage("");
       setSearch("");
       setEditor(undefined);
       setPage(current());
@@ -142,6 +144,10 @@ export default function SuperAdmin() {
         </div>
       )}
       {!data && !error && <p>Loading dashboard…</p>}
+      {loginMessage && !editor && <div role="status" className="module-card login-confirmation">
+        <span>{loginMessage}</span>
+        <button type="button" onClick={() => setLoginMessage("")}>Dismiss</button>
+      </div>}
       {data && (
         <>
           {page === "Dashboard" && (
@@ -257,7 +263,13 @@ export default function SuperAdmin() {
                       >
                         {c.name}
                       </a>,
-                      c.users[0]?.email,
+                      <div className="client-access">
+                        {c.users[0]?.email}
+                        <button type="button" className="back-link"
+                          onClick={() => setEditor({kind:"Client",record:c,loginOnly:true})}>
+                          {c.users.length ? "Set password" : "Create login"}
+                        </button>
+                      </div>,
                       <Status text={c.isActive ? "Active" : "Suspended"} />,
                       c.kioskHeading,
                       c.kioskDescription,
@@ -415,6 +427,7 @@ export default function SuperAdmin() {
               }
               clients={clients}
               close={() => setEditor(undefined)}
+              onLoginSaved={setLoginMessage}
               reload={load}
             />
           )}

@@ -157,7 +157,10 @@ let p,
         }
         if (m === "PUT" && api.startsWith("super-admin/restaurants/")) {
           clientChange = r.request().postDataJSON();
-          return r.fulfill({ json: {} });
+          const admin = clientChange.admin;
+          if (admin && !admin.id)
+            client.users.push({ id: 20, email: admin.email, name: admin.name });
+          return r.fulfill({ json: { passwordSaved: !!admin?.password } });
         }
         return r.fulfill({ json: data[api] || {} });
       });
@@ -209,9 +212,39 @@ let p,
     await p.locator("dialog").waitFor({ state: "hidden" });
     assert.equal(clientChange.sessionSeconds, 88);
     assert.equal(clientChange.logoUrl, "/menu/display/new");
+    assert.equal(clientChange.admin, undefined);
     console.log(
       "PASS Super Admin registration, assignment, logo upload, idle settings",
     );
+    const dialog = p.locator("dialog[open]");
+    const field = (name) => dialog.locator("input[name=" + name + "]");
+    await button("Create login").click();
+    await field("admin").fill("Manager");
+    await field("email").fill("Manager@Example.invalid");
+    await field("password").fill("example-one");
+    await field("confirmPassword").fill("example-two");
+    await dialog.getByRole("button", { name: "Create login" }).click();
+    await dialog.getByText("Admin passwords do not match.").waitFor();
+    await field("confirmPassword").fill("example-one");
+    await dialog.getByRole("button", { name: "Create login" }).click();
+    await button("Set password").waitFor();
+    assert.deepEqual(clientChange, {
+      admin: { name: "Manager", email: "manager@example.invalid", password: "example-one" },
+    });
+    await button("Set password").click();
+    assert.equal(await field("password").inputValue(), "");
+    assert.equal(await field("email").isEditable(), false);
+    assert.equal(await field("sessionSeconds").count(), 0);
+    await field("password").fill("example-two");
+    await field("confirmPassword").fill("example-two");
+    await button("Save password").click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.deepEqual(clientChange, { admin: { id: 20, password: "example-two" } });
+    await button("Edit Garden Café").click();
+    await button("Save changes").click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.equal(clientChange.admin.password, undefined);
+    console.log("PASS client admin creation, password confirmation, isolated reset and profile edit");
     await p.close();
     user.role = "admin";
     await open(true);

@@ -415,6 +415,14 @@
   font-size: 16px;
   min-height: 48px;
 }
+.food-admin .client-login-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  gap: 16px;
+}
+.food-admin .client-access { display:grid; justify-items:start; gap:6px; overflow-wrap:anywhere; }
+.food-admin .client-access button { font-size:15px; min-height:36px; padding:0; text-align:left; }
+.food-admin .login-confirmation { display:flex; align-items:center; justify-content:space-between; gap:12px; border-left:4px solid #059669; overflow-wrap:anywhere; }
 .food-admin .release-tools {
   display: grid;
   gap: 20px;
