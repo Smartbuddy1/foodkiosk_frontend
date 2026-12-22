@@ -134,7 +134,7 @@ function ProductPhoto({src, className}: {src: string; className: string}) {
       <Utensils size={36}/>
     </span>;
   }
-  return <img src={src} className={className} alt="" onError={() => setFailed(src)} />;
+  return <img src={src} className={className + " object-contain"} alt="" onError={() => setFailed(src)} />;
 }
 
 function MenuCart({
@@ -247,18 +247,19 @@ function ItemDetailModal({
   return (
     <div className="kiosk-detail fixed inset-0 z-40 flex items-end bg-black/40 p-3 sm:items-center sm:justify-center">
       <div role="dialog" aria-modal="true" aria-label={item.name} className="flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-lg bg-white shadow-kiosk">
-        <div className="detail-content grid min-h-0 gap-4 overflow-y-auto overscroll-contain p-4 sm:grid-cols-[minmax(0,30%)_minmax(0,1fr)]">
-          <ProductPhoto className="h-60 w-full rounded-md object-cover" src={item.imageUrl} />
-          <div>
+        <div className="detail-content grid min-h-0 gap-x-4 overflow-y-auto overscroll-contain p-4">
+          <ProductPhoto className="detail-photo rounded-md" src={item.imageUrl} />
+          <div className="min-w-0 self-center">
             <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
               <h2 translate="no" className="text-3xl font-bold">{item.name}</h2>
               <VegBadge t={t} isVeg={item.isVeg} />
             </div>
-            <p className="text-lg text-steel">{menuText(item.description)}</p>
+            {item.description?.trim() && <p className="text-lg text-steel">{menuText(item.description)}</p>}
             <p className="mt-2 text-sm font-bold text-steel">
               {t("Allergens")}: {item.allergens?.length ? item.allergens.map(menuText).join(", ") : t("Not specified")}
             </p>
-
+          </div>
+          <div className="detail-options min-w-0">
             {item.variants.length > 0 && <section className="mt-5">
               <h3 className="mb-2 text-xl font-bold">{t("Size")}</h3>
               <div className="detail-sizes grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -431,7 +432,7 @@ function CartDrawer({
           {cart.map((line) => (
             <article key={line.lineId} className="rounded-lg border border-amber-200 p-3">
               <div className="flex gap-3">
-                <ProductPhoto className="h-24 w-24 rounded-md object-cover" src={line.item.imageUrl} />
+                <ProductPhoto className="cart-photo h-24 w-24 shrink-0 rounded-md" src={line.item.imageUrl} />
                 <div className="min-w-0 flex-1">
                   <h3 translate="no" className="text-xl font-bold">{line.item.name}</h3>
                   <p translate="no" className="text-sm text-steel">
@@ -862,12 +863,17 @@ function KioskFlow() {
           </header>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-label={t("Menu items")}>
             {menuReady && !filteredItems.length && <p className="text-center text-xl p-8">{t(items.length?"No matching products":"No products on this menu yet")}</p>}
-            <div className="kiosk-products mx-auto grid gap-4 p-4">{filteredItems.map(item=>
+            <div className="kiosk-products mx-auto grid items-start gap-4 p-4">{filteredItems.map(item=>
               <article key={item.id} className={`flex flex-col overflow-hidden rounded-lg border bg-white shadow-sm ${item.isAvailable?"border-amber-200":"border-slate-200 opacity-55 grayscale"}`}>
-                <ProductPhoto className="kiosk-product-photo w-full object-cover" src={item.imageUrl} />
-                <div className="flex flex-1 flex-col p-4"><div className="mb-2 flex items-start justify-between gap-3"><h2 translate="no" className="min-w-0 text-xl sm:text-2xl font-bold">{item.name}</h2><VegBadge t={t} isVeg={item.isVeg}/></div>
-                  <p className="min-h-12 text-sm sm:text-base text-steel">{menuText(item.description)}</p>
-                  <div className="mt-auto flex items-center justify-between gap-3 pt-4"><strong className="text-xl sm:text-2xl">{formatRupees(item.price)}</strong>
+                <ProductPhoto className="kiosk-product-photo w-full" src={item.imageUrl} />
+                <div className="product-info p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <h2 translate="no" className="min-w-0 text-xl sm:text-2xl font-bold">{item.name}</h2>
+                    <VegBadge t={t} isVeg={item.isVeg}/>
+                  </div>
+                  {item.description?.trim() && <p className="mt-1 text-sm sm:text-base text-steel">{menuText(item.description)}</p>}
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    <strong className="whitespace-nowrap text-xl sm:text-2xl">{formatRupees(item.price)}</strong>
                     <button className="flex items-center gap-1 sm:gap-2 rounded-md bg-ember px-4 py-2 sm:px-5 font-bold text-white disabled:bg-slate-400" disabled={!item.isAvailable} onClick={()=>setSelectedItem(item)}><Plus size={20}/>{item.isAvailable?t("Add"):t("Out")}</button>
                   </div>
                 </div>
@@ -897,7 +903,7 @@ function KioskFlow() {
               {cart.map((line) => (
                 <article key={line.lineId} className="rounded-lg border border-amber-200 bg-white p-4">
                   <div className="flex justify-between gap-4">
-                    <img className="hidden rounded-md object-cover" src={line.item.imageUrl} alt="" />
+                    <ProductPhoto className="review-photo hidden shrink-0 rounded-md" src={line.item.imageUrl} />
                     <div className="min-w-0 flex-1">
                       <h2 translate="no" className="text-lg sm:text-2xl font-bold">{line.item.name}</h2>
                       <p translate="no" className="text-sm sm:text-base text-steel">

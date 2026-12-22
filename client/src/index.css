@@ -65,8 +65,26 @@ button {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
 }
 
-.kiosk-product-photo {
-  height: clamp(9rem, 21vmin, 15rem);
+/* Keep each upload at its own aspect ratio. Cap tall posters on short screens. */
+img.kiosk-product-photo {
+  display: block;
+  height: auto;
+  max-height: min(29rem, max(12rem, 39dvh));
+}
+span.kiosk-product-photo { aspect-ratio: 16 / 9; }
+.detail-content { grid-template-columns: minmax(0, 1fr); }
+.detail-photo {
+  place-self: start center;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: min(17rem, 32dvh);
+  margin-bottom: .75rem;
+}
+span.detail-photo { width: 100%; aspect-ratio: 1; }
+@media (min-width: 32rem) {
+  .detail-content { grid-template-columns: 31% minmax(0, 1fr); }
+  .detail-photo { grid-row: span 2; margin-bottom: 0; }
 }
 
 /* Let long receipts scroll inside the card, keeping Home and the timer in view. */

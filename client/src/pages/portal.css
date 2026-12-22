@@ -111,7 +111,7 @@
 .food-admin .product-row {display:grid;align-items:center;gap:12px;grid-template-columns:minmax(160px,2fr) minmax(85px,1fr) minmax(88px,.7fr) 117px 128px;padding:15px 20px;border-top:1px solid #e9edf4;overflow-wrap:anywhere}
 .food-admin .product-heading {padding-block:12px}
 .food-admin .product-name,.food-admin .product-actions {display:flex;align-items:center;gap:10px;min-width:0}
-.food-admin .product-name :is(img,.missing-photo) {width:52px;height:52px;object-fit:cover;border-radius:10px;flex-shrink:0}
+.food-admin .product-name :is(img,.missing-photo) {width:52px;height:52px;object-fit:contain;border-radius:10px;flex-shrink:0}
 .food-admin .missing-photo {display:grid;place-items:center;background:#f1f4fa;color:#748198}
 .food-admin .product-name small {margin-top:4px}
 .food-admin .product-actions .secondary-button {min-height:36px}
@@ -132,7 +132,7 @@ body:has(.product-dialog[open]) {overflow:hidden}
 .food-admin .editor-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:20px 22px}
 .food-admin .editor-fields :is(.option-set,.wide,.photo-input) {grid-column:1/-1}
 .food-admin .photo-input {display:grid;align-items:center;grid-template-columns:140px minmax(0,1fr);gap:18px}
-.food-admin .photo-input :is(.missing-photo,img) {width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}
+.food-admin .photo-input :is(.missing-photo,img) {width:100%;aspect-ratio:1;object-fit:contain;border-radius:12px}
 .food-admin .photo-input small {margin:5px 0 10px}
 .food-admin .photo-input .secondary-button {cursor:pointer}
 .food-admin .photo-input .secondary-button:focus-within {outline:2px solid var(--brand)}

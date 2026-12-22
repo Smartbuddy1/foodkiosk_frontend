@@ -82,7 +82,7 @@
   flex: none;
   width: 3.65rem;
   height: 3.65rem;
-  object-fit: cover;
+  object-fit: contain;
   border-radius: .85rem;
 }
 .cart-product-text {
@@ -251,7 +251,8 @@
   position: absolute;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  background: white;
   border-radius: inherit;
 }
 .cart-flight strong {

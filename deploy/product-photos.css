@@ -1,0 +1,45 @@
+/* Styling only for the previous Food kiosk HTML. The next Vite publish replaces its entry point. */
+.food-admin .product-row .product-name img,
+.food-admin .editor-fields .photo-input img,
+.kiosk .cart-thumbnail,
+.kiosk .cart-items img,
+.kiosk .cart-flight img,
+.kiosk .review-items img,
+.kiosk .detail-content > img,
+.kiosk img.kiosk-product-photo { object-fit: contain; }
+.kiosk .cart-flight img { background: white; }
+.kiosk .kiosk-products { align-items: start; }
+.kiosk img.kiosk-product-photo {
+  display: block;
+  height: auto;
+  max-height: min(29rem, max(12rem, 39dvh));
+}
+.kiosk .kiosk-products article > div { padding: .75rem; }
+.kiosk .kiosk-products article > div > div:first-child { margin-bottom: 0; gap: .5rem; }
+.kiosk .kiosk-products p { min-height: 0; margin-top: .25rem; }
+.kiosk .kiosk-products p:empty { display: none; }
+.kiosk .kiosk-products article > div > div:last-child {
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding-top: .5rem;
+  margin-top: 0;
+}
+.kiosk .kiosk-products strong { white-space: nowrap; }
+.kiosk .detail-content > img {
+  place-self: start center;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: min(17rem, 32dvh);
+}
+@media (orientation: portrait) and (min-width: 540px) and (min-height: 900px) {
+  .kiosk .detail-content > img { max-height: 22dvh; }
+}
+@media (orientation: portrait) and (min-width: 720px) and (min-height: 1100px) {
+  .kiosk .kiosk-products:has(> article:nth-child(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .kiosk .kiosk-products article > div { padding: .65rem; }
+  .kiosk .kiosk-products h2 { font-size: 1.16rem; }
+  .kiosk .kiosk-products strong { font-size: 1.08rem; }
+  .kiosk .kiosk-products button { padding-inline: .35rem; gap: .2rem; }
+  .kiosk .kiosk-products button .lucide { width: 1rem; height: 1rem; }
+}
