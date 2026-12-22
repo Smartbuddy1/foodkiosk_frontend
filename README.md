@@ -162,9 +162,9 @@ Sign in at `/foodkiosk/admin`. The server determines the account role.
 4. Open Service to see the selected machine's status, request an update check or disable it.
 5. Use Report or Analytics to apply client, machine and date filters. The financial year starts in April. Use the browser's Save as PDF option for PDF export.
 
-## Kiosk 1.2.2
+## Food Kiosk 1.2.3-rc.1
 
-Deploy the matching API first. Install Food Kiosk Pilot 1.2.2 under the
+Deploy the matching API first. Install Food Kiosk Pilot 1.2.3 under the
 operating Windows account. The only fields on a new installation are
 **Kiosk ID** and **Kiosk Passcode**. Choose **Connect kiosk** to pair.
 The agent checks the existing Food website and API proxy, encrypts the
@@ -227,8 +227,12 @@ passcode in the app after setup. No credentials go into the ZIP.
 On a Windows pilot, **Kiosks > Service > Check website update** requests a
 refresh of the deployed web app. The kiosk checks for requests every 30
 seconds on the welcome screen and looks for a new web build every five
-minutes while idle. An active checkout stays open. The unsigned pilot
-supports web and menu updates only. Windows executable updates require
-a signed release.
+minutes while idle. An active checkout stays open.
 
-Kiosk Updates queues checks of the Windows agent's existing release feed. See the backend README for signed release notices. The demo build retains real admin authentication and simulated customer checkout.
+In **Super Admin > Kiosk Updates**, choose a signed application
+`.foodrelease` and select matching RC kiosks. The 1.2.3 pilot includes the
+RC1 receiver. Earlier pilots need the new installer once. Read the
+[release guide](windows-agent/release-tools/README.md) for building the
+next RC, testing one device first, pause and startup recovery.
+Windows executable updates use the separate signed Windows channel.
+The demo build retains real admin authentication and simulated customer checkout.

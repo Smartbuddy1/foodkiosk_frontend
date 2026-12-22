@@ -7,7 +7,8 @@ module.exports = {
   electronVersion: require("electron/package.json").version,
   electronDist: require("node:path").join(require.resolve("electron/package.json"), "..", "dist"),
   files: ["main.cjs", "preload.cjs", "updates.cjs", "printer.cjs", "setup.*", "setup-preload.cjs",
-    "operator.cjs", "exit-guard.cjs", "exit-preload.cjs", "exit.html", "exit.js", "package.json"],
+    "operator.cjs", "exit-guard.cjs", "exit-preload.cjs", "exit.html", "exit.js", "package.json",
+    "bootstrap.cjs", "rc-protocol.cjs", "rc-runtime.cjs"],
   asar: true,
   win: { target: "nsis", signAndEditExecutable: false },
   nsis: {

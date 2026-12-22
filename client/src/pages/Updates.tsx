@@ -1,15 +1,42 @@
 import { useState, useEffect, useRef } from "react";
 import { type Device, api, code, date, List, Toolbar } from "./FleetManagement";
+
 type History = {
   canPublish: boolean;
+  rcEnabled?: boolean;
   history: {
     id: number;
     kioskId: string;
     version: string;
     status: string;
     requestedAt: string;
+    rcRelease?: { fromVersion: string; notes: string } | null;
   }[];
 };
+type FileInfo = {
+  version: string;
+  from?: string;
+  baseHash?: string;
+  notes?: string;
+  signature: string;
+};
+function readRelease(raw: string): FileInfo {
+  const r = JSON.parse(raw);
+  if (!r || typeof r.version !== "string" || typeof r.signature !== "string")
+    throw Error("Choose a signed Food Kiosk release.");
+  if (
+    r.format === "food-kiosk/windows-x64/application-v1" &&
+    typeof r.from === "string" &&
+    typeof r.baseHash === "string" &&
+    typeof r.notes === "string" &&
+    r.files &&
+    r.notes.length <= 400
+  )
+    return r;
+  if (Object.keys(r).length === 2 && /^\d+\.\d+\.\d+$/.test(r.version))
+    return r;
+  throw Error("Unsupported release. Use a Food Kiosk .foodrelease file.");
+}
 export default function Updates({
   devices,
   reload,
@@ -18,17 +45,38 @@ export default function Updates({
   reload: () => void;
 }) {
   const [info, setInfo] = useState<History>();
+  const [release, setRelease] = useState<FileInfo>();
   const [ids, select] = useState<string[]>([]);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
-  const eligible = devices.filter(
-    (k) =>
-      k.status !== "Disabled" &&
-      k.agentVersion &&
-      k.updateStatus !== "Development",
+  const isRC = !!release?.from;
+  const enabled = isRC ? info?.rcEnabled : info?.canPublish;
+  const running = new Set(
+    info?.history
+      .filter(
+        (h) =>
+          h.rcRelease &&
+          ["Offered", "Ready", "Paused", "Applying"].includes(h.status),
+      )
+      .map((h) => h.kioskId),
   );
+  const available = devices.filter(
+    (k) => k.status !== "Disabled" && !!k.agentVersion,
+  );
+  const eligible = available.filter((k) =>
+    isRC
+      ? k.agentVersion === release?.from &&
+        k.rcHash === release?.baseHash &&
+        !running.has(k.id)
+      : release
+        ? !k.rcHash &&
+          k.updateStatus !== "Development" &&
+          !k.agentVersion?.includes("-rc.")
+        : !!k.rcHash,
+  );
+  const selected = eligible.filter((k) => ids.includes(k.id));
   useEffect(() => {
     let live = true;
     api<History>("/devices/updates")
@@ -42,96 +90,190 @@ export default function Updates({
       live = false;
     };
   }, [devices]);
-  function clear() {
+  function reset() {
     select([]);
     setError("");
     setMessage("");
+    setRelease(undefined);
+  }
+  function clear() {
+    reset();
     if (file.current) file.current.value = "";
   }
-  async function publish() {
-    const input = file.current?.files?.[0];
-    if (!input || input.size > 4096 || !input.name.endsWith(".foodrelease"))
-      return setError("Select a signed .foodrelease file up to 4 KB.");
-    setBusy(true);
-    setError("");
-    setMessage("");
+  async function choose(input?: File) {
+    reset();
+    if (!input) return;
+    if (
+      input.size > 512 * 1024 ||
+      !input.name.toLowerCase().endsWith(".foodrelease")
+    )
+      return setError("Select a .foodrelease file up to 512 KB.");
     try {
-      const release = JSON.parse(await input.text());
-      await api("/devices/updates", "POST", { ids, release });
-      clear();
-      setMessage("Update checks queued for " + ids.length + " kiosks.");
-      reload();
+      const parsed = readRelease(await input.text());
+      if (file.current?.files?.[0] === input) setRelease(parsed);
     } catch (e) {
       setError(
         e instanceof SyntaxError
           ? "Invalid release file."
           : (e as Error).message,
       );
+    }
+  }
+  async function run(task: () => Promise<void>, success: string) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      await task();
+      clear();
+      setMessage(success);
+      reload();
+    } catch (e) {
+      setError((e as Error).message);
     } finally {
       setBusy(false);
     }
+  }
+  function publish() {
+    if (
+      !release ||
+      !enabled ||
+      !selected.length ||
+      selected.length !== ids.length
+    )
+      return;
+    const names = selected.map(code).join(", ");
+    if (!window.confirm("Publish " + release.version + " to " + names + "?"))
+      return;
+    void run(
+      () =>
+        api(isRC ? "/devices/rc/publish" : "/devices/updates", "POST", {
+          ids,
+          release,
+        }),
+      (isRC ? "Release offered to " : "Feed check requested for ") +
+        names +
+        ". Check history for confirmation.",
+    );
+  }
+  function control(id: number, action: string) {
+    if (
+      action === "cancel" &&
+      !window.confirm("Cancel this kiosk's pending release?")
+    )
+      return;
+    void run(
+      () => api("/devices/rc/control", "POST", { id, action }),
+      "Rollout updated.",
+    );
   }
   return (
     <>
       <Toolbar
         title="Kiosk Updates"
-        hint="Upload a signed release notice, choose kiosks and track their reported versions."
+        hint="Upload a signed release and choose which kiosks should receive it."
       />
       <section className="module-card release-tools">
-        <h2>Publish an update</h2>
-        <p>
-          Publish the signed Windows installer to the configured Food release
-          feed first. Selected kiosks will check the feed on their next
-          heartbeat. Other agents still check hourly.
-        </p>
+        <h2>Publish an application update</h2>
         <label>
           Signed release file
-          <input ref={file} type="file" accept=".foodrelease" />
+          <input
+            type="file"
+            ref={file}
+            accept=".foodrelease"
+            disabled={busy}
+            onChange={(e) => void choose(e.target.files?.[0])}
+          />
         </label>
-        <p>
-          {info && !info.canPublish
-            ? "Publishing is disabled. Set FOOD_RELEASE_PUBLIC_KEY on the Food API to verify signed release notices."
-            : "Choose the .foodrelease file produced by the Food signing tool."}
-        </p>
-        <fieldset>
-          <legend>Choose kiosks</legend>
-          {eligible.map((k) => (
-            <label key={k.id} className="check-field">
-              <input
-                type="checkbox"
-                checked={ids.includes(k.id)}
-                onChange={(e) =>
-                  select(
-                    e.target.checked
-                      ? [...ids, k.id]
-                      : ids.filter((id) => id !== k.id),
-                  )
-                }
-              />
-              <strong>{code(k)}</strong> {k.name} · {k.restaurant.name} · v
-              {k.agentVersion} · {k.status} · {k.updateStatus}
-            </label>
-          ))}
-          {!eligible.length && (
-            <p>No eligible Windows agents have checked in.</p>
-          )}
-        </fieldset>
+        {!release && (
+          <p>
+            {eligible.length} kiosks have checked in with RC support. Pilots up
+            to 1.2.2 need the RC1 installer once.
+          </p>
+        )}
+        {release && (
+          <div>
+            <strong>
+              {isRC
+                ? release.from + " → " + release.version
+                : "Windows feed check for " + release.version}
+            </strong>
+            <p>
+              {isRC
+                ? release.notes
+                : "This older notice only asks signed Windows agents to check their configured feed."}
+            </p>
+            {info && !enabled && (
+              <p role="alert">
+                {isRC
+                  ? "Deploy the Food RC API first."
+                  : "The Windows feed notice key is not configured."}
+              </p>
+            )}
+          </div>
+        )}
+        {release && (
+          <fieldset>
+            <legend>Compatible kiosks · {selected.length} selected</legend>
+            {eligible.map((k) => (
+              <label key={k.id} className="check-field">
+                <input
+                  type="checkbox"
+                  disabled={busy}
+                  checked={ids.includes(k.id)}
+                  onChange={(e) =>
+                    select(
+                      e.target.checked
+                        ? [...ids, k.id]
+                        : ids.filter((id) => id !== k.id),
+                    )
+                  }
+                />
+                <strong>{code(k)}</strong> {k.name} · {k.restaurant.name} ·{" "}
+                {k.agentVersion} · {k.status}
+              </label>
+            ))}
+            {!eligible.length && (
+              <p>
+                No matching kiosks. Check the starting version and active
+                releases, then refresh.
+              </p>
+            )}
+            {selected.length !== ids.length && (
+              <p role="alert">
+                Eligibility changed. Clear the file and select again.
+              </p>
+            )}
+          </fieldset>
+        )}
         <div className="actions">
           <button
             className="primary-button"
-            disabled={!info?.canPublish || busy || !ids.length}
+            disabled={
+              !release ||
+              !enabled ||
+              busy ||
+              !selected.length ||
+              selected.length !== ids.length ||
+              ids.length > 200
+            }
             onClick={publish}
           >
             Publish to selected kiosks
           </button>
-          <button onClick={reload}>Refresh status</button>
-          <button onClick={clear}>Clear</button>
+          <button disabled={busy} onClick={reload}>
+            Refresh status
+          </button>
+          <button disabled={busy} onClick={clear}>
+            Clear
+          </button>
         </div>
         {error && <p role="alert">{error}</p>}
         {message && <p role="status">{message}</p>}
         <p>
-          Agents verify the installer and install when idle during the 2–4 am
-          maintenance window.
+          RC updates restart only on the idle welcome screen after payments and
+          printing finish. Offline kiosks check again when connected.
         </p>
       </section>
       <section className="module-card">
@@ -143,10 +285,14 @@ export default function Updates({
             "Target",
             "Current version",
             "Status",
+            "Actions",
           ]}
-          empty="No published checks."
+          empty="No releases published yet."
           rows={(info?.history || []).map((h) => {
-            const k = devices.find((k) => k.id === h.kioskId);
+            const k = devices.find((device) => device.id === h.kioskId);
+            const pending =
+              h.rcRelease && ["Offered", "Ready", "Paused"].includes(h.status);
+            const paused = h.status === "Paused";
             return {
               id: String(h.id),
               cells: [
@@ -157,6 +303,24 @@ export default function Updates({
                 h.status === "Checking" && k?.updateStatus
                   ? k.updateStatus
                   : h.status,
+                pending ? (
+                  <div className="actions">
+                    <button
+                      disabled={busy}
+                      onClick={() => control(h.id, paused ? "resume" : "pause")}
+                    >
+                      {paused ? "Resume" : "Pause"}
+                    </button>
+                    <button
+                      disabled={busy}
+                      onClick={() => control(h.id, "cancel")}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  "—"
+                ),
               ],
             };
           })}

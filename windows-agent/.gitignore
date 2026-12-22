@@ -1,2 +1,4 @@
 release/
 desktop/pilot-files.nsh
+*.dpapi
+*.foodrelease

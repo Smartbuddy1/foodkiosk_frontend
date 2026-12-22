@@ -41,5 +41,11 @@ Updating an older pilot such as 1.2.1
   replacement in Service and open Configure kiosk in Start to pair again.
   UNINSTALL.bat opens Windows Installed apps for removal.
 
-Website and menu updates work with this pilot. Windows executable updates
-require a separate signed agent. Keep this ZIP with the installer operator.
+Remote application updates
+  This setup installs 1.2.3-rc.1. A paired 1.2.2 profile works as is.
+  In Super Admin > Kiosk Updates, upload the matching signed .foodrelease
+  on the admin computer and select this kiosk. Leave the kiosk connected
+  on its welcome screen with its printer ready. Check Installed and the
+  new version after the automatic restart. A failed startup returns to
+  the previous version. The update does not change the Windows executable,
+  printer drivers, or Windows protection settings.

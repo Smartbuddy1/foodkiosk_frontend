@@ -36,6 +36,7 @@ export type Device = {
   projectId: string;
   project?: { name: string; isActive: boolean };
   agentVersion?: string;
+  rcHash?: string | null;
   updateStatus?: string;
   status: string;
   issue?: string;
