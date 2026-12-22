@@ -4,6 +4,8 @@ import { appPath } from "../lib/appPath";
 import { useState, useEffect, type ReactNode } from "react";
 import {
   Home,
+  Moon,
+  Sun,
   Users,
   Network,
   PcCase,
@@ -46,6 +48,11 @@ export default function AdminShell({
   onPage: (page: string) => void;
   children: ReactNode;
 }) {
+  const overview = fleet && current === "Dashboard";
+  const [dark, setDark] = useState(() => {
+    try { return localStorage.getItem("food-dashboard-theme") === "dark"; }
+    catch { return false; }
+  });
   const [open, setOpen] = useState(false);
   const [profile, setProfile] = useState(false);
   const account = getStoredUser();
@@ -73,7 +80,8 @@ export default function AdminShell({
     Analytics: "Graphical Analytics",
   };
   return (
-    <div className={"food-admin" + (fleet ? " fleet" : "")}>
+    <div className={"food-admin" + (fleet ? " fleet" : "") + (overview ? " overview" : "")}
+      data-theme={overview && dark ? "dark" : "light"}>
       <header className="topbar admin-topbar">
         <div className="brand">
           <div className="brand-logo-full-card">
@@ -100,6 +108,22 @@ export default function AdminShell({
           >
             <Menu />
           </button>
+          {overview && (
+            <button
+              type="button"
+              className="dashboard-theme"
+              aria-label="Dark dashboard"
+              aria-pressed={dark}
+              title={dark ? "Light dashboard" : "Dark dashboard"}
+              onClick={() => {
+                setDark(!dark);
+                try { localStorage.setItem("food-dashboard-theme", dark ? "light" : "dark"); }
+                catch { /* Use this session's theme when storage is disabled. */ }
+              }}
+            >
+              {dark ? <Sun size={24} /> : <Moon size={24} />}
+            </button>
+          )}
           <div className="profile-menu-container">
             <button
               className="profile-avatar-button"

@@ -6,10 +6,14 @@ export const statusColors = new Map([
   ["Disabled", "#a5b4ce"],
 ]);
 
+export function machineStatus(status: string) {
+  return statusColors.has(status) ? status : "Unknown";
+}
+
 export function statusSegments(statuses: string[]) {
   const counts = new Map<string, number>();
   for (const status of statuses) {
-    const label = statusColors.has(status) ? status : "Unknown";
+    const label = machineStatus(status);
     counts.set(label, (counts.get(label) ?? 0) + 1);
   }
   let offset = 0;

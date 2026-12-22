@@ -1,7 +1,10 @@
 import { useEffect, useState, useRef } from "react";
 import {
   Activity,
-  Users,
+  UserPlus,
+  CirclePlus,
+  Monitor,
+  X,
   Network,
   PcCase,
   CreditCard,
@@ -9,7 +12,8 @@ import {
 } from "lucide-react";
 import { appPath } from "../lib/appPath";
 import AdminShell from "./AdminShell";
-import { FleetCharts } from "./FleetCharts";
+import { DashboardCharts } from "./DashboardCharts";
+import { machineStatus, statusColors } from "./chartData";
 import { PortalMetric } from "./PortalMetric";
 import SalesReports from "./SalesReports";
 import Updates from "./Updates";
@@ -39,7 +43,11 @@ const pages = [
 const hash = (page: string) =>
   "#" + (page === "Report" ? "revenue" : page.toLowerCase().replace(" ", "-"));
 const current = () =>
-  pages.find((p) => hash(p) === location.hash) || "Dashboard";
+  pages.find((p) => hash(p) === location.hash.split("?")[0]) || "Dashboard";
+function selectedStatus() {
+  const status = new URLSearchParams(location.hash.split("?")[1]).get("status");
+  return status && (statusColors.has(status) || status === "Unknown") ? status : "";
+}
 type Summary = {
   restaurants: Client[];
   asOf?: string;
@@ -48,6 +56,7 @@ type Summary = {
 };
 export default function SuperAdmin() {
   const [page, setPage] = useState(current);
+  const [statusFilter, setStatusFilter] = useState(selectedStatus);
   const [data, setData] = useState<Summary>();
   const [devices, setDevices] = useState<Device[]>([]);
   const [error, setError] = useState("");
@@ -76,6 +85,7 @@ export default function SuperAdmin() {
       setSearch("");
       setEditor(undefined);
       setPage(current());
+      setStatusFilter(selectedStatus());
       window.scrollTo(0, 0);
     };
     window.addEventListener("hashchange", change);
@@ -136,13 +146,36 @@ export default function SuperAdmin() {
         <>
           {page === "Dashboard" && (
             <>
-              <div className="welcome-title">
-                <h1>
-                  Welcome to <span>Dashboard</span>
-                </h1>
-                <p>Hello Admin, here is your system overview.</p>
-              </div>
-              <section className="metrics-grid">
+              <section className="quick-actions-grid" aria-label="Quick actions">
+                {([
+                  ["Client", "Add Client", "Register a new client profile", UserPlus],
+                  ["Project", "New Project", "Create a project and assign sites", CirclePlus],
+                  ["Kiosk", "Assign Machine", "Link machines to active clients", Monitor],
+                ] as const).map(([kind, title, hint, Icon]) => (
+                  <button
+                    type="button"
+                    key={kind}
+                    className="quick-action-card"
+                    aria-label={title}
+                    onClick={() => setEditor({ kind })}
+                  >
+                    <span className="quick-action-icon-box">
+                      <Icon size={30} aria-hidden />
+                    </span>
+                    <div>
+                      <h3>{title}</h3>
+                      <p>{hint}</p>
+                    </div>
+                    <ArrowRight size={24} aria-hidden />
+                  </button>
+                ))}
+              </section>
+              <DashboardCharts
+                asOf={data.asOf}
+                trend={data.trend}
+                statuses={devices.map((k) => k.status)}
+              />
+              <section className="metrics-grid" aria-label="Account totals">
                 <PortalMetric
                   label="Total Clients"
                   value={clients.length}
@@ -173,7 +206,7 @@ export default function SuperAdmin() {
                 <PortalMetric
                   label="Paid Revenue"
                   value={
-                    "Rs. " +
+                    "₹" +
                     data.revenue.toLocaleString("en-IN", {
                       maximumFractionDigits: 2,
                     })
@@ -183,52 +216,6 @@ export default function SuperAdmin() {
                   color="#047857"
                 />
               </section>
-              <section>
-                <h2 className="quick-actions-title">Quick Actions</h2>
-                <div className="quick-actions-grid">
-                  {(
-                    [
-                      [
-                        "Client",
-                        "Add Client",
-                        "Register a new client profile",
-                        Users,
-                      ],
-                      [
-                        "Project",
-                        "New Project",
-                        "Create a project and assign sites",
-                        Network,
-                      ],
-                      [
-                        "Kiosk",
-                        "Assign Kiosk",
-                        "Link machines to active clients",
-                        PcCase,
-                      ],
-                    ] as const
-                  ).map(([kind, title, hint, Icon]) => (
-                    <button
-                      key={kind}
-                      className="quick-action-card"
-                      onClick={() => setEditor({ kind })}
-                    >
-                      <span className="quick-action-icon-box">
-                        <Icon size={26} />
-                      </span>
-                      <div>
-                        <h3>{title}</h3>
-                        <p>{hint}</p>
-                      </div>
-                      <ArrowRight size={22} />
-                    </button>
-                  ))}
-                </div>
-              </section>
-              <FleetCharts
-                asOf={data.asOf} trend={data.trend}
-                statuses={devices.map((k) => k.status)}
-              />
             </>
           )}
           {page === "Clients" && (
@@ -357,6 +344,12 @@ export default function SuperAdmin() {
                 action="Assign Kiosk"
                 create={() => setEditor({ kind: "Kiosk" })}
               />
+              {statusFilter && (
+                <button className="machine-filter" onClick={() => go("Kiosks")}
+                  aria-label={"Clear " + statusFilter + " filter"}>
+                  {statusFilter} <X size={16} aria-hidden />
+                </button>
+              )}
               <List
                 columns={[
                   "Client",
@@ -366,8 +359,9 @@ export default function SuperAdmin() {
                   "Status",
                   "Actions",
                 ]}
-                empty={empty || "No kiosks registered."}
+                empty={empty || (statusFilter ? "No machines with this status." : "No kiosks registered.")}
                 rows={devices
+                  .filter((k) => !statusFilter || machineStatus(k.status) === statusFilter)
                   .filter((k) =>
                     matches(
                       k.name,
