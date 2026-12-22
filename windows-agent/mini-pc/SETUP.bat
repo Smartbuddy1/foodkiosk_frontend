@@ -85,8 +85,9 @@ if not exist "%FK_APP%\resources\app.asar" goto launchfailed
 call :policy
 if errorlevel 1 goto failed
 echo Setup files installed. Confirm the app opens on this PC.
-echo For a new kiosk, enter the Kiosk ID and 10-digit passcode from Super Admin.
 echo If Windows blocks the app, stop here and request a trusted signed build.
+echo If asked to pair again, reissue the same ID and code in Super Admin, Kiosks, Service.
+echo Staff exit uses Ctrl + Shift + X and the same 10-digit setup passcode.
 goto done
 
 :launchfailed

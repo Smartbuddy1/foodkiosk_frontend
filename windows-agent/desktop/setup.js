@@ -2,6 +2,10 @@ const form = document.querySelector("form");
 const button = form.querySelector("button");
 const output = document.querySelector("output");
 const { kioskCode, passcode } = form.elements;
+if (location.search === "?upgrade") {
+  document.querySelector("h1").textContent = "Pair again for staff exit";
+  document.querySelector("p").textContent = "In Super Admin, reissue your ID and passcode under Kiosks > Service. Pair once here. Use that same code with Ctrl + Shift + X to exit.";
+}
 
 form.onsubmit = async event => {
   event.preventDefault();

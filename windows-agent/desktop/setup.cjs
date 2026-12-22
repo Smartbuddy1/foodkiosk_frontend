@@ -1,6 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { makeExitVerifier, validVerifier } = require("./exit-guard.cjs");
 
 function endpoints(site, api) {
   const parse = value => {
@@ -68,10 +69,11 @@ async function pairDevice(input, request = fetch) {
   const config = endpoints(deployedSite, "");
   await checkServer(config, request);
   const key = await connect(config, input, request);
-  return { ...config, key, autoPrinter: true, startup: true };
+  const exitVerifier = await makeExitVerifier(input.passcode.trim());
+  return { ...config, key, autoPrinter: true, startup: true, exitVerifier };
 }
 
-function openSetup(app, profile) {
+function openSetup(app, profile, upgrade = false) {
   const { BrowserWindow, ipcMain, safeStorage } = require("electron");
   const win = new BrowserWindow({
     width: 580, height: 710, minWidth: 380, minHeight: 490, autoHideMenuBar: true,
@@ -80,12 +82,13 @@ function openSetup(app, profile) {
       contextIsolation: true, nodeIntegration: false },
   });
   const page = path.join(__dirname, "setup.html");
+  const pageUrl = pathToFileURL(page).href + (upgrade ? "?upgrade" : "");
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", event => event.preventDefault());
   let connecting = false;
   ipcMain.handle("setup:device", async (event, input) => {
     if (event.sender !== win.webContents || event.senderFrame !== win.webContents.mainFrame ||
-        event.senderFrame.url !== pathToFileURL(page).href) throw new Error("Invalid setup window");
+        event.senderFrame.url !== pageUrl) throw new Error("Invalid setup window");
     if (connecting) return { error: "Already connecting." };
     connecting = true;
     try {
@@ -108,7 +111,7 @@ function openSetup(app, profile) {
         : err.message || "Could not contact the Food server." };
     }
   });
-  win.loadFile(page);
+  win.loadURL(pageUrl);
 }
 
 function loadProfile(app) {
@@ -118,9 +121,12 @@ function loadProfile(app) {
   if (fs.existsSync(profile)) {
     try { device = JSON.parse(safeStorage.decryptString(fs.readFileSync(profile))); }
     catch { openSetup(app, profile); return null; }
-  } else if (!require("./package.json").pilot && process.env.KIOSK_KEY) {
-    device = { site: process.env.KIOSK_UI_URL, api: process.env.KIOSK_API_URL,
-      key: process.env.KIOSK_KEY, printer: process.env.KIOSK_PRINTER_NAME, startup: true };
+  }
+  // Older profiles cannot authenticate a code. Never let a customer claim
+  // an already paired device by simply choosing a new PIN at the screen.
+  if (device?.key && !validVerifier(device.exitVerifier)) {
+    openSetup(app, profile, true);
+    return null;
   }
   if (!device?.key || !device.site || !device.api || (!device.printer && !device.autoPrinter) || process.argv.includes("--configure")) {
     openSetup(app, profile);

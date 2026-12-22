@@ -4,6 +4,8 @@ const { promisify } = require("node:util");
 const fs = require("node:fs");
 const path = require("node:path");
 const {startUpdates}=require("./updates.cjs");
+const { paymentGuard } = require("./exit-guard.cjs");
+const payments = paymentGuard();
 require("dotenv").config({path:app.isPackaged?path.join(app.getPath("userData"),"kiosk.env"):path.join(__dirname,"../.env")});
 const run = promisify(execFile);
 const { receiptPrinter, isReady } = require("./printer.cjs");
@@ -159,7 +161,9 @@ else
     kiosk = new BrowserWindow({
       width: 1080,
       height: 1920,
-      kiosk: !process.argv.includes("--windowed"),
+      kiosk: app.isPackaged || !process.argv.includes("--windowed"),
+      minimizable: !app.isPackaged,
+      maximizable: !app.isPackaged,
       autoHideMenuBar: true,
       webPreferences: {
         preload: path.join(__dirname, "preload.cjs"),
@@ -169,6 +173,12 @@ else
         devTools: !app.isPackaged,
       },
     });
+    const operatorActive = app.isPackaged
+      ? require("./operator.cjs").protectKiosk(
+          { app, BrowserWindow, ipcMain }, kiosk, device.exitVerifier,
+          () => printInProgress || payments.busy(),
+        )
+      : () => false;
     const uiDirectory = ui.pathname.replace(/\/$/, "");
     function isKioskPage(address) {
       const page = new URL(address);
@@ -192,7 +202,7 @@ else
     }
     ipcMain.handle("device:idle-update",(event)=>{
       trusted(event);
-      if (printInProgress || !state.restaurantId) return false;
+      if (printInProgress || payments.busy() || operatorActive() || !state.restaurantId) return false;
       if (!state.issue) updater.installWhenIdle();
       const requested = refreshRequested;
       refreshRequested = false;
@@ -206,19 +216,16 @@ else
       trusted(event);
       if (!["create", "verify", "quote", "qr-status", "qr-cancel"].includes(action))
         throw new Error("Unknown payment operation");
-      if (
-        action === "create" &&
-        (state.issue ||
-          !(await printerReady()) ||
-          !(
-            await fetch(api + "/health", {
-              method: "HEAD",
-              signal: AbortSignal.timeout(4000),
-            })
-          ).ok)
-      )
-        throw new Error(state.issue || "Printer issue");
-      return post("/payments/" + action, data);
+      return payments.run(action, data, async () => {
+        if (action === "create") {
+          if (operatorActive()) throw new Error("Close the staff window to start a payment.");
+          if (state.issue || !(await printerReady())) throw new Error(state.issue || "Printer issue");
+          if (!(await fetch(api + "/health", {
+            method: "HEAD", signal: AbortSignal.timeout(4000),
+          })).ok) throw new Error("Internet offline");
+        }
+        return post("/payments/" + action, data);
+      });
     });
     tick();
     const load = () =>

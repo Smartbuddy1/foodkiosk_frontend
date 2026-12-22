@@ -6,7 +6,8 @@ module.exports = {
   directories: { app: "desktop", output: "release/pilot" },
   electronVersion: require("electron/package.json").version,
   electronDist: require("node:path").join(require.resolve("electron/package.json"), "..", "dist"),
-  files: ["main.cjs", "preload.cjs", "updates.cjs", "printer.cjs", "setup.*", "setup-preload.cjs", "package.json"],
+  files: ["main.cjs", "preload.cjs", "updates.cjs", "printer.cjs", "setup.*", "setup-preload.cjs",
+    "operator.cjs", "exit-guard.cjs", "exit-preload.cjs", "exit.html", "exit.js", "package.json"],
   asar: true,
   win: { target: "nsis", signAndEditExecutable: false },
   nsis: {

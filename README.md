@@ -162,13 +162,20 @@ Sign in at `/foodkiosk/admin`. The server determines the account role.
 4. Open Service to see the selected machine's status, request an update check or disable it.
 5. Use Report or Analytics to apply client, machine and date filters. The financial year starts in April. Use the browser's Save as PDF option for PDF export.
 
-## Kiosk 1.2.1
+## Kiosk 1.2.2
 
-Deploy the matching API first. Install Food Kiosk Pilot 1.2.1 under the
+Deploy the matching API first. Install Food Kiosk Pilot 1.2.2 under the
 operating Windows account. The only fields on a new installation are
 **Kiosk ID** and **Kiosk Passcode**. Choose **Connect kiosk** to pair.
 The agent checks the existing Food website and API proxy, encrypts the
 device profile and starts automatically at Windows sign-in.
+
+Staff press **Ctrl + Shift + X**, enter the same 10 digits and choose
+**Unlock & exit**. Pairing is still single-use on the server. A salted
+verifier in the encrypted Windows profile allows local exit offline.
+Resetting credentials on the server revokes the device key. The local
+exit code changes when the device pairs again. Windows security shortcuts
+remain available. This app controls its own window only.
 
 The Windows driver must be installed for printing. A unique receipt queue
 is selected automatically. Set the intended thermal printer as the Windows
@@ -192,10 +199,11 @@ preserves order history. Open Configure kiosk from Windows Start to pair again.
   Products manages shared prices, photos and stock. Only the selected items
   show on that device. An empty selection hides all products. Use Preview saved
   kiosk for a simulated browser session. Super Admin controls the ID and project.
-- Install 1.2.0 or later before using restricted menus. Existing pilot profiles survive
-  an upgrade under the same Windows account. Passcodes expire after one use
-  or 24 hours. Replacement requires a
-  stopped kiosk for 30 seconds and no pending payments or unprinted tickets.
+- When upgrading from before 1.2.2, finish pending payments and print all
+  tickets, close the old kiosk and install under the same Windows account.
+  Older profiles and key-only installations need one new pairing for local
+  exit. After 30 seconds offline, reissue the same ID and passcode in Service
+  and enter them in the new app. Pairing expires after one use or 24 hours.
 - The Windows agent source is in windows-agent. On the Windows build machine,
   run npm ci --include=dev there, then node --test desktop/*.test.cjs.
   The pilot build script takes -MakeNSIS with the path to makensis.exe.

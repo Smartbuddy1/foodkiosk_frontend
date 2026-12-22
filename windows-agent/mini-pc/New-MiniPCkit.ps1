@@ -1,7 +1,9 @@
 param(
   [Parameter(Mandatory=$true)][string]$PilotDirectory,
   [Parameter(Mandatory=$true)][string]$Destination,
-  [string]$PairingImage
+  [string]$PairingImage,
+  [string]$UpgradeImage,
+  [string]$ExitImage
 )
 $ErrorActionPreference = 'Stop'
 $version = (Get-Content -LiteralPath "$PSScriptRoot\..\desktop\package.json" -Raw | ConvertFrom-Json).version
@@ -26,6 +28,8 @@ foreach ($file in 'SETUP.bat','VERIFY-SETUP.bat','UNINSTALL.bat','START-HERE.txt
   Set-Content -LiteralPath (Join-Path $dir $file) -Value $source -Encoding Ascii
 }
 if ($PairingImage) { Copy-Item -LiteralPath $PairingImage -Destination "$dir\Connect-kiosk.png" }
+if ($UpgradeImage) { Copy-Item -LiteralPath $UpgradeImage -Destination "$dir\Pair-again.png" }
+if ($ExitImage) { Copy-Item -LiteralPath $ExitImage -Destination "$dir\Staff-exit.png" }
 if ((Get-FileHash -LiteralPath "$dir\setup\$filename" -Algorithm SHA256).Hash -ne $hash) {
   throw 'Installer copy did not match the original pilot.'
 }

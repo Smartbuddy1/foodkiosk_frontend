@@ -7,9 +7,9 @@ FOOD KIOSK   /   MINI PC   /   WINDOWS 10 OR 11 x64
    Set the correct receipt printer as default if several are connected.
 3. Double-click SETUP.bat and choose 1. No administrator password, web
    address, database access or payment key belongs in Food Kiosk setup.
-4. On the Connect kiosk screen enter only the Kiosk ID and one-time
+4. On the Connect kiosk screen enter only the Kiosk ID and
    10-digit Kiosk Passcode from Super Admin. Keep any leading zeroes.
-   The passcode works once within 24 hours. Choose Connect kiosk.
+   Pair within 24 hours. Choose Connect kiosk. Keep the code for staff.
 5. Confirm Kiosks > Service shows Online. Confirm a receipt prints and
    the kiosk starts again after Windows sign-in before serving customers.
 
@@ -22,13 +22,24 @@ on each PC. If Smart App Control blocks either, leave protection on,
 stop here and request a signed release. Do not enter a passcode elsewhere.
 If Windows blocks a setup file, record the file name shown by Windows.
 
-Existing installation
+Staff exit
+  Press Ctrl + Shift + X. Type the same 10-digit setup passcode or tap
+  the keypad and choose Unlock & exit. This also works offline. Pairing
+  is one-time only. The local exit code works until the next pairing.
+  Five wrong attempts pause entry for 60 seconds. Cancel or Esc returns
+  to the customer screen. Windows system shortcuts remain available.
+
+Updating an older pilot such as 1.2.1
   Wait for all orders and print jobs to finish. Close the kiosk before
-  reinstalling. An existing paired profile is kept under the same Windows
-  account. UNINSTALL.bat opens Windows Installed apps for removal.
-  For an expired code, use Super Admin > Kiosks > Service > Set ID and
-  passcode. This revokes the previous pairing. Reopen Configure kiosk in
-  Start if needed. Never share a paired profile between machines.
+  upgrading. Use Alt + F4 on the old version. Install under the same
+  Windows account. Older profiles have no saved exit verifier and show
+  Pair again for staff exit. Wait at least 30 seconds after closing the
+  old version, then in Super Admin > Kiosks > Service > Set ID and passcode
+  reissue the existing ID and the same passcode. Enter them in the new app.
+  Do not create another kiosk. This replaces the old pairing.
+  For a lost code, the Windows administrator can close the app, issue a
+  replacement in Service and open Configure kiosk in Start to pair again.
+  UNINSTALL.bat opens Windows Installed apps for removal.
 
 Website and menu updates work with this pilot. Windows executable updates
 require a separate signed agent. Keep this ZIP with the installer operator.

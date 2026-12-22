@@ -35,7 +35,11 @@ test("New installs use only the kiosk ID and passcode, even when payments are di
     return Response.json({ key, restaurantId: "shop" });
   });
   assert.equal(paired, 1);
-  assert.deepEqual(profile, { site: web, api: web + "api", key, autoPrinter: true, startup: true });
+  const {exitVerifier, ...connection} = profile;
+  assert.deepEqual(connection, { site: web, api: web + "api", key, autoPrinter: true, startup: true });
+  assert.equal(JSON.stringify(profile).includes(input.passcode), false);
+  const check = require("./exit-guard.cjs").exitAttempts(exitVerifier);
+  assert.equal(await check(input.passcode), null);
 });
 
 test("No passcode exchange with a demo site or a mismatched frontend", async () => {

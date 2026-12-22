@@ -198,7 +198,7 @@ function PairingFields({ device, editOnly = false }: { device?: Device; editOnly
               placeholder="Choose 10 digits" title="Choose a 10-digit passcode" required />
           </label>
           <small className="wide">Enter this ID and passcode on the Windows kiosk within 24 hours.
-            The passcode works once and cannot be viewed after saving.</small>
+            Pairing works once. Keep the same passcode for staff exit with Ctrl + Shift + X on version 1.2.2 or later. You cannot view it after saving.</small>
         </>
       )}
     </>
