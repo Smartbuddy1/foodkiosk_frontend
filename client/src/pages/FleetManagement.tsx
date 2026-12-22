@@ -30,7 +30,8 @@ export type Device = {
   allProducts?:boolean;
   productIds?:number[];
   restaurantId: string;
-  restaurant: { name: string };
+  restaurant: { name: string; isActive?: boolean };
+  setupExpires?: string | null;
   branch?: string;
   enabled: boolean;
   projectId: string;
@@ -181,12 +182,14 @@ export function Actions({
     </div>
   );
 }
-function PairingFields({ device, editOnly = false }: { device?: Device; editOnly?: boolean }) {
+function PairingFields({ device, editOnly = false, reconnect = false }: {
+  device?: Device; editOnly?: boolean; reconnect?: boolean;
+}) {
   return (
     <>
       <label>
         Kiosk ID
-        <input name="kioskCode" minLength={3} maxLength={32}
+        <input name="kioskCode" minLength={3} maxLength={32} readOnly={reconnect}
           pattern="[A-Za-z0-9][A-Za-z0-9_\-]{2,31}" placeholder="KIOSK-01"
           autoComplete="off" spellCheck={false} defaultValue={device ? code(device) : ""} required />
       </label>
@@ -196,7 +199,8 @@ function PairingFields({ device, editOnly = false }: { device?: Device; editOnly
             Kiosk Passcode
             <input name="passcode" type="password" autoComplete="new-password"
               inputMode="numeric" pattern="[0-9]{10}" minLength={10} maxLength={10}
-              placeholder="Choose 10 digits" title="Choose a 10-digit passcode" required />
+              placeholder={reconnect ? "Enter the same 10 digits" : "Choose 10 digits"}
+              title="Enter a 10-digit passcode" required />
           </label>
           <small className="wide">Enter this ID and passcode on the Windows kiosk within 24 hours.
             Pairing works once. Keep the same passcode for staff exit with Ctrl + Shift + X on version 1.2.2 or later. You cannot view it after saving.</small>
@@ -237,12 +241,15 @@ export function FleetEditor({
   );
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [resetting, setResetting] = useState(false);
+  const [setupMode, setSetupMode] = useState<"change" | "reconnect">();
+  const resetting = !!setupMode;
+  const reconnect = setupMode === "reconnect";
+  const inactiveOwner = kiosk?.restaurant.isActive === false || kiosk?.project?.isActive === false;
   const projects =
     clients.find((r) => r.id === owner)?.projects.filter((p) => p.isActive) ||
     [];
   const title = loginOnly ? (admin ? "Set password" : "Create login") : resetting
-    ? "Set ID and passcode"
+    ? reconnect ? "Reconnect Mini PC" : "Set ID and passcode"
     : kind === "Service"
       ? "Service · " + code(kiosk!)
       : record
@@ -343,10 +350,16 @@ export function FleetEditor({
             restaurantId: owner,
           });
       } else if (kind === "Service" && resetting) {
-        await api("/devices/" + kiosk!.id + "/setup", "POST", {
+        const saved = await api<{ kioskCode: string; expiresAt: string }>("/devices/" + kiosk!.id + "/setup", "POST", {
           kioskCode: f.get("kioskCode"),
           passcode: f.get("passcode"),
         });
+        if (!saved?.kioskCode || !saved.expiresAt)
+          throw new Error("The server did not confirm setup. Refresh Kiosks before retrying.");
+        onLoginSaved?.(
+          "Setup ready for " + saved.kioskCode + " until " + date(saved.expiresAt) +
+          " IST. On the Mini PC, enter this ID and the same 10 digits once. If setup is closed, open Configure kiosk from Windows Start."
+        );
       } else if (kind === "Service") {
         await api("/devices/" + kiosk!.id, "PATCH", {
           enabled: !kiosk!.enabled,
@@ -396,7 +409,10 @@ export function FleetEditor({
           {resetting && kiosk ? (
             <>
               <p className="wide">{kiosk.restaurant.name} · {kiosk.name}</p>
-              <PairingFields device={kiosk} />
+              {reconnect && (
+                <p className="wide">Keep this kiosk and its assigned products. Enter the same 10 digits you will use on the Mini PC. This renews setup even if the previous code expired or was already used.</p>
+              )}
+              <PairingFields device={kiosk} reconnect={reconnect} />
               <small className="wide">Saving disconnects the previous device and replaces its credentials.
                 Finish payments and printing, then close the previous kiosk for 30 seconds before saving.</small>
             </>
@@ -452,8 +468,23 @@ export function FleetEditor({
                   Manage products
                 </a>
               )}
-              <button className="secondary-button wide" type="button" disabled={busy}
-                onClick={() => { setError(""); setResetting(true); }}>
+              <div className="wide kiosk-reconnect">
+                <strong>{inactiveOwner ? "Activate the client and project first"
+                  : !kiosk.enabled ? "Enable this kiosk first"
+                  : kiosk.setupExpires
+                  ? Date.parse(kiosk.setupExpires) <= Date.now()
+                    ? "Setup passcode expired"
+                    : "Setup valid until " + date(kiosk.setupExpires) + " IST"
+                  : "Reinstalling on the same Mini PC?"}</strong>
+                <p>After an update, keep this kiosk. If setup asks for your passcode again, renew it here without deleting the kiosk.</p>
+                <button className="primary-button" type="button"
+                  disabled={busy || !kiosk.enabled || inactiveOwner}
+                  onClick={() => { setError(""); setSetupMode("reconnect"); }}>
+                  Reconnect Mini PC
+                </button>
+              </div>
+              <button className="secondary-button wide" type="button" disabled={busy || !kiosk.enabled || inactiveOwner}
+                onClick={() => { setError(""); setSetupMode("change"); }}>
                 Set ID and passcode
               </button>
             </>
@@ -644,7 +675,7 @@ export function FleetEditor({
               {busy
                 ? "Saving…"
                 : loginOnly ? (admin ? "Save password" : "Create login")
-                : resetting ? "Save ID and passcode"
+                : resetting ? reconnect ? "Renew setup" : "Save ID and passcode"
                 : kind === "Service"
                   ? kiosk?.enabled
                     ? "Disable kiosk"

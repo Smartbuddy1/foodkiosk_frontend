@@ -24,6 +24,33 @@ the new agent version, matching hash, heartbeat and a call from the kiosk UI.
 On RC2, Ctrl + Shift + X shows how many passcode digits were entered.
 Test one device before publishing the same file to additional devices.
 
+### Reconnecting the same Mini PC
+
+An existing paired profile normally starts automatically after an update.
+Keep the same Windows user. If the setup window rejects a previously used
+or expired code on RC1 or RC2, keep the existing kiosk in Super Admin.
+Complete outstanding payments and receipts, close the old kiosk and wait
+30 seconds. In Kiosks > Service > Reconnect Mini PC, enter the same ten
+digits and choose Renew setup. This revokes the previous device key.
+Use the same ID and digits in the setup window within 24 hours. If needed,
+open Configure kiosk from Windows Start. The setup code works once.
+
+Deploy the API with POST /api/devices/resume before publishing RC3.
+An online kiosk on RC2 can receive Food-Kiosk-rc3.foodrelease. In RC3,
+Configure kiosk checks the saved Windows profile against the active kiosk
+ID and verifies the exit passcode locally. A deleted or unreadable profile,
+revoked device or new Windows user requires Super Admin renewal. An
+unpaired kiosk must be connected before it can receive a remote update.
+
+The rc3 folder contains only the changed app files and their regression test.
+For RC3, extract the signed RC2 as described below, then copy setup.cjs
+and setup.js from release-tools/rc3 into the extracted directory before
+signing. Keep the original desktop files intact to preserve the RC1 digest.
+Run node --test release-tools/rc3/reconnect.test.cjs from windows-agent.
+Start any future RC4 work by extracting the actual signed RC3 file.
+
+### Recovery
+
 The previous version stays on disk. If startup throws or fails to confirm
 within 90 seconds, the launcher restores the previous version and restarts.
 If the process or machine dies mid-trial, recovery runs at next launch.

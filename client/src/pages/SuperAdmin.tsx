@@ -101,7 +101,10 @@ export default function SuperAdmin() {
     };
   }, []);
   async function remove(path: string, name: string) {
-    if (!confirm("Delete " + name + "? This cannot be undone.")) return;
+    const hint = path.startsWith("/devices/")
+      ? "For reinstalling or an expired passcode, choose Cancel and use Service → Reconnect Mini PC.\n\n"
+      : "";
+    if (!confirm(hint + "Delete " + name + "? This cannot be undone.")) return;
     try {
       await api(path, "DELETE");
       await load();
@@ -351,7 +354,7 @@ export default function SuperAdmin() {
             <>
               <Toolbar
                 title="Kiosk Management"
-                hint="Create kiosks under a project. Kiosk creation is available only to super admins."
+                hint="Same Mini PC or expired code? Choose Service → Reconnect Mini PC on the existing kiosk."
                 {...lookup}
                 action="Assign Kiosk"
                 create={() => setEditor({ kind: "Kiosk" })}

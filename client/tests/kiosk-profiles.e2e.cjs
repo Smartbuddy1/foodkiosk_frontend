@@ -116,6 +116,7 @@ let p,
                 kioskCode: "SHOP-1",
                 status: "Online",
                 enabled: true,
+                setupExpires: new Date(0).toISOString(),
               },
             ],
           },
@@ -188,6 +189,17 @@ let p,
     assert.equal(reg.kioskCode, "CAFE-12");
     assert.equal(reg.passcode, "0123456789");
     assert.equal(await p.getByText("Copy key").count(), 0);
+    await button("Service").first().click();
+    await p.getByText("Setup passcode expired", { exact: true }).waitFor();
+    await button("Reconnect Mini PC").click();
+    assert.equal(await p.getByLabel("Kiosk ID").isEditable(), false);
+    await adminCode.fill("0123456789");
+    await button("Renew setup").click();
+    await p.getByText(/Setup ready for SHOP-1 until/).waitFor();
+    assert.deepEqual(reg, { kioskCode: "SHOP-1", passcode: "0123456789" });
+    assert.equal(await p.getByText("0123456789").count(), 0);
+    await button("Dismiss").click();
+    console.log("PASS expired setup reissued for the same kiosk ID and passcode");
     await button("Service").first().click();
     await button("Set ID and passcode").click();
     assert.equal(await p.getByLabel("Kiosk ID").inputValue(), "SHOP-1");

@@ -415,6 +415,14 @@
   font-size: 16px;
   min-height: 48px;
 }
+.food-admin .kiosk-reconnect {
+  padding: 16px;
+  border: 1px solid #c7d2fe;
+  border-radius: 12px;
+  background: #f5f7ff;
+  color: #172554;
+}
+.food-admin .kiosk-reconnect p { margin: 6px 0 12px; }
 .food-admin .client-login-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
