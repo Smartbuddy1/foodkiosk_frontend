@@ -112,8 +112,15 @@ async function test() {
           await pay.click();
           if (scenario === "browser") {
             await p.locator(".upi-demo").waitFor();
+            assert.equal(await p.locator(".upi-scan").count(), 0);
           } else {
             await p.waitForFunction(() => document.querySelector(".upi-frame img")?.naturalWidth > 0);
+            // On a 1080 x 1920 kiosk the live QR should stay full size and
+            // sit in the upper half, with the heading and cancel button visible.
+            const frame = await p.locator(".upi-frame").boundingBox();
+            const card = await p.locator(".upi-card").boundingBox();
+            assert(frame.width >= 550 && frame.y + frame.height / 2 < 1920 * 0.42);
+            assert(card.y > 0 && card.y + card.height <= 1920);
             const imageLayout = await p.locator(".upi-frame img").evaluate(img => {
               const box = img.parentElement.getBoundingClientRect();
               const rect = img.getBoundingClientRect();

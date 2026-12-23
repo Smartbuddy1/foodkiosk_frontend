@@ -90,7 +90,7 @@ export default function UpiPayment(props: Props) {
       </section>
     );
   return (
-    <section className="upi-screen">
+    <section className={preview || waiting ? "upi-screen" : "upi-screen upi-scan"}>
       <div className="upi-card">
         <div className="upi-heading">
           <ScanLine size={26} />

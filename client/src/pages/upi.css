@@ -5,6 +5,14 @@
   padding: clamp(12px, 3vmin, 44px);
   background: #faf9f6;
 }
+/* Use the spare height below the scan card. Keep the full frame and
+   controls on screen even when Windows scaling leaves little room. */
+.upi-scan {
+  grid-template-rows: 1fr auto 4fr;
+}
+.upi-scan > .upi-card {
+  grid-row: 2;
+}
 .upi-card {
   width: min(100%, 600px);
   background: white;
