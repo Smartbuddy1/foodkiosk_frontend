@@ -44,12 +44,17 @@
   width: min(100%, 420px, 46dvh);
   min-width: min(100%, 220px);
   aspect-ratio: 1;
+  position: relative;
   display: grid;
   place-items: center;
   overflow: hidden;
   border: 1px solid #e5e8ec;
   border-radius: 16px;
   background: #fff;
+}
+.upi-frame img {
+  position: absolute;
+  inset: 0;
 }
 .upi-frame img,
 .upi-frame svg:not(.lucide) {

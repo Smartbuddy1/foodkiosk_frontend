@@ -132,6 +132,12 @@ export default function UpiPayment(props: Props) {
                 key={retry}
                 src={qr.imageUrl}
                 alt={t("Scan this QR code with your UPI app")}
+                onLoad={({ currentTarget: image }) => {
+                  // This Razorpay poster puts the scan area in its middle square.
+                  // Keep the original width and center that square in the frame.
+                  image.style.objectFit =
+                    image.naturalWidth === 674 && image.naturalHeight === 1644 ? "cover" : "contain";
+                }}
                 onError={() => setImageError(true)}
                 referrerPolicy="no-referrer"
               />

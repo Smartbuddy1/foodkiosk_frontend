@@ -13,6 +13,9 @@ const fixture = renderToStaticMarkup(React.createElement(QRCodeSVG, {
   value: "Food Kiosk sample only. No payment.", size: 420, marginSize: 4,
   xmlns: "http://www.w3.org/2000/svg",
 }));
+// Match Razorpay's tall image with a non-payable code in the middle square.
+const poster = '<svg xmlns="http://www.w3.org/2000/svg" width="674" height="1644">' +
+  '<g transform="translate(127 612)">' + fixture + '</g></svg>';
 async function test() {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   try {
@@ -29,7 +32,7 @@ async function test() {
         if (target.includes("checkout.razorpay.com")) checkoutRequests++;
         if (target === image) {
           qrRequests++;
-          return route.fulfill({ contentType: "image/svg+xml", body: fixture });
+          return route.fulfill({ contentType: "image/svg+xml", body: scenario === "takeaway" ? poster : fixture });
         }
         if (!target.startsWith(site)) return route.abort();
         const name = target.slice(site.length).split("?")[0];
@@ -111,6 +114,19 @@ async function test() {
             await p.locator(".upi-demo").waitFor();
           } else {
             await p.waitForFunction(() => document.querySelector(".upi-frame img")?.naturalWidth > 0);
+            const imageLayout = await p.locator(".upi-frame img").evaluate(img => {
+              const box = img.parentElement.getBoundingClientRect();
+              const rect = img.getBoundingClientRect();
+              return {
+                square: Math.abs(box.height - box.width) < 1,
+                inside: rect.top >= box.top && rect.bottom <= box.bottom && rect.width >= box.width - 3,
+                fit: getComputedStyle(img).objectFit,
+                position: getComputedStyle(img).objectPosition,
+              };
+            });
+            assert.deepEqual(imageLayout, {
+              square: true, inside: true, fit: scenario === "takeaway" ? "cover" : "contain", position: "50% 50%",
+            });
             assert.equal(await p.locator(".upi-amount").innerText(), "₹100.00");
             assert.equal(await p.locator("iframe, input").count(), 0);
             const data = await p.evaluate(() => window.calls.find(x => x.action === "create").data);
