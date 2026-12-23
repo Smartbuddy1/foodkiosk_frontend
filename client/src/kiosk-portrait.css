@@ -134,7 +134,7 @@
   .receipt-items > div { font-size: 1.25rem; line-height: 1.4; padding-block: .8rem; }
 }
 
-/* Every row uses the same photo area. The image always fits inside it. */
+/* Only menu thumbnails crop. Product details and cart photos keep the full image. */
 .kiosk-products {
   max-width: 86rem;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -143,9 +143,9 @@
 .kiosk-products .kiosk-product-photo {
   flex: none;
   height: auto;
-  aspect-ratio: 4 / 3;
-  max-height: clamp(11rem, 35dvh, 26rem);
-  object-fit: contain;
+  aspect-ratio: 1;
+  object-fit: cover;
+  object-position: center;
   background: #faf8f4;
 }
 .kiosk-products .product-info {
@@ -163,12 +163,6 @@
 .kiosk-products .product-info > div:last-child {
   margin-top: auto;
   padding-top: .5rem;
-}
-@media (orientation: portrait) {
-  .kiosk-products .kiosk-product-photo {
-    aspect-ratio: 69 / 100;
-    max-height: 32dvh;
-  }
 }
 @media (max-width: 1000px), (orientation: portrait) {
   .kiosk-products .product-info { padding: .65rem; }

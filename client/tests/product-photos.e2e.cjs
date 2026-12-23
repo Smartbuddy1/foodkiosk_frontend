@@ -33,7 +33,7 @@ async function test() {
     });
     page.setDefaultTimeout(8000);
     page.on("pageerror", (error) => errors.push(error.message));
-    // Different camera orientations must not force a cover crop.
+    // Test tall, square, wide and missing photos in the same grid.
     const images = await page.evaluate(() =>
       [
         [706, 1024],
@@ -105,13 +105,13 @@ async function test() {
           }),
         };
     }, user);
-    const fit = async (selector) => {
+    const fit = async (selector, expected = "contain") => {
       const photo = page.locator(selector).first();
       await photo.waitFor({ state: "attached" });
       await photo.evaluate((img) => img.decode());
       assert.equal(
         await photo.evaluate((img) => getComputedStyle(img).objectFit),
-        "contain",
+        expected,
         selector,
       );
     };
@@ -140,7 +140,7 @@ async function test() {
     await page.locator(".kiosk-welcome button").click();
     await page.locator(".kiosk-choice button[lang=en]").click();
     await page.locator(".kiosk-choice .grid button").first().click();
-    await fit("img.kiosk-product-photo");
+    await fit("img.kiosk-product-photo", "cover");
     await page.locator("span.kiosk-product-photo").waitFor();
     for (const [width, height] of [
       [390, 844],
@@ -168,6 +168,9 @@ async function test() {
               fit: getComputedStyle(image).objectFit,
               height: card.getBoundingClientRect().height,
               photoHeight: image.getBoundingClientRect().height,
+              photoWidth: image.getBoundingClientRect().width,
+              photoPosition: getComputedStyle(image).objectPosition,
+              cardWidth: card.clientWidth,
               actionsBottom:
                 card.getBoundingClientRect().bottom - actions.bottom,
               afterImage:
@@ -180,7 +183,12 @@ async function test() {
         );
       assert.equal(result.length, 6);
       for (const [i, item] of result.entries()) {
-        if (i < 5) assert.equal(item.fit, "contain");
+        if (i < 5) {
+          assert.equal(item.fit, "cover");
+          assert.equal(item.photoPosition, "50% 50%");
+        }
+        assert(Math.abs(item.photoWidth - item.photoHeight) <= 1, "square menu photo");
+        assert(Math.abs(item.photoWidth - item.cardWidth) <= 1, "full width");
         if (i !== 3)
           assert(!item.desc, "empty description still reserves space");
         assert(

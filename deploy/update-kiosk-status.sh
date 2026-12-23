@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 web=$(realpath -e -- "${1:?Usage: bash deploy/update-kiosk-status.sh /var/www/foodkiosk}")
-if ! grep -Eq '/foodkiosk/assets/index-(CsgavipI|BLGz3QNf|Af0G8gOq|CXqyDgz7)\.js' "$web/index.html"; then
+if ! grep -Eq '/foodkiosk/assets/index-(CsgavipI|BLGz3QNf|Af0G8gOq|CXqyDgz7|BAJxAPBw)\.js' "$web/index.html"; then
   echo "This site is not on a supported Checkout release. Nothing changed."
   exit 1
 fi

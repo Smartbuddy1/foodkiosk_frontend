@@ -6,8 +6,8 @@ site=$(realpath -e -- "${2:-site}")
 index="$web/index.html"
 [[ "$web" == */foodkiosk && -d "$web/assets" && -f "$web/food-config.js" && ! -L "$index" ]]
 grep -Fq 'name="food-kiosk-mode" content="production"' "$site/index.html"
-if cmp -s "$index" "$site/index.html"; then echo 'Kiosk touch controls and client dashboard already installed.'; exit 0; fi
-if ! grep -Eq '/foodkiosk/assets/index-(CsgavipI|BLGz3QNf|Af0G8gOq|CXqyDgz7)\.js' "$index"; then
+if cmp -s "$index" "$site/index.html"; then echo 'Kiosk menu update already installed.'; exit 0; fi
+if ! grep -Eq '/foodkiosk/assets/index-(CsgavipI|BLGz3QNf|Af0G8gOq|CXqyDgz7|BAJxAPBw)\.js' "$index"; then
   echo "Unexpected site version. Refusing to replace another release."
   exit 1
 fi
@@ -31,4 +31,4 @@ trap 'rm -f -- "$temp"' EXIT
 install -m 0644 "$site/index.html" "$temp"
 cmp -s "$index" "$backup/index.html" || { echo 'Deployment changed. Check the site before retrying.'; exit 1; }
 mv -f -- "$temp" "$index"
-echo 'Kiosk touch controls and client dashboard updated. Restart the kiosk app when idle.'
+echo 'Kiosk menu updated. Leave the Mini PC on the idle welcome screen to refresh.'
